@@ -22,10 +22,14 @@ end
 
 -- 1.
 local tabs = UI.Tabs()
-suite.check("five tabs", #tabs == 5, #tabs)
-suite.check("Settings last, on the right", tabs[5].key == "settings" and tabs[5].right == true)
+suite.check("six tabs, Farms among them", #tabs == 6, #tabs)
+suite.check("Settings last, on the right", tabs[6].key == "settings" and tabs[6].right == true)
 suite.check("the others in order", tabs[1].key == "search" and tabs[2].key == "rankings"
-    and tabs[3].key == "grind" and tabs[4].key == "stats")
+    and tabs[3].key == "grind" and tabs[4].key == "farms" and tabs[5].key == "stats")
+suite.check("Farms stays hidden until Saved Farms is ticked", tabs[4].shown() == false)
+ns.SavedFarms:SetOn(true)
+suite.check("and shows once it is", tabs[4].shown() == true)
+ns.SavedFarms:SetOn(false)
 
 UI:Show()
 local strip = UI.tabStrip
