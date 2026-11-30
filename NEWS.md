@@ -23,7 +23,19 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
-## 0.12.0
+## 0.13.0
+
+- Gather Route plans a short loop through your herb and ore spots.
+- A session timer sits under Kills & Loot.
+- Saved Farms keeps your favorite farms and how each run went.
+- The Zone Board lists the mobs in the zone you stand in.
+- Rankings can leave out drops by rarity.
+- Map markers come in three sizes.
+
+Fixes and changes:
+- Various bug fixes.
+
+0.12.0
 
 - Loot Beacons put a beam over a body that still has loot.
 - A map button hides every Farmer mark on the world map.
