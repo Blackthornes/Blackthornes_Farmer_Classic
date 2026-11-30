@@ -317,7 +317,7 @@ _G.WorldMapFrame.IsShown = mapShown
 suite.check("an item's card draws its mob rows", okItem and ns.HeatUI.card ~= nil
     and #ns.HeatUI.card.rows >= 1)
 -- The card is drawn small, so Era's small map still shows round it.
-suite.check("the card is drawn at its smaller size", ns.HeatUI.CARD_SCALE and ns.HeatUI.CARD_SCALE < 1)
+suite.check("the card starts at its smaller size", ns.HeatUI.CARD_SIZE and ns.HeatUI.CARD_SIZE < 100)
 local scaleSeen
 local okScale = pcall(function()
     local placed = ns.HeatUI.card
@@ -328,7 +328,7 @@ local okScale = pcall(function()
     placed.SetPoint = setPoint
 end)
 suite.check("the card's place is kept in the map's units", okScale and scaleSeen
-    and math.abs(scaleSeen[1] * ns.HeatUI.CARD_SCALE - 30) < 0.01)
+    and math.abs(scaleSeen[1] - 30) < 0.01)
 -- The card sits a layer above the map, never under its art.
 suite.check("the card is drawn above a HIGH map", ns.HeatUI.CardStrata({ GetFrameStrata = function() return "HIGH" end }) == "DIALOG")
 suite.check("the card is drawn above a full screen map",
@@ -337,6 +337,26 @@ suite.check("the card follows the map's layer", ns.HeatUI.card:GetFrameStrata()
     == ns.HeatUI.CardStrata(_G.WorldMapFrame))
 Heat:ShowAll()
 ns.db.heatCardX, ns.db.heatCardY = nil, nil
+
+-- The card starts smaller and wears the house size grip (the owner,
+-- 2026-11-18: too big on the small map and no way to size it).
+ns.db.heatCardScale = nil
+suite.check("the card starts at 60%", ns.HeatUI.CardSize() == 60)
+suite.check("the card wears a size grip", ns.HeatUI.card.sizeGrip ~= nil)
+ns.db.heatCardScale = 120
+suite.check("a dragged size is kept", ns.HeatUI.CardSize() == 120)
+ns.db.heatCardScale = 400
+suite.check("a size past the grip's reach is held to 150%", ns.HeatUI.CardSize() == 150)
+ns.db.heatCardScale = 120
+local grip = ns.HeatUI.card.sizeGrip
+local okRight = pcall(grip:GetScript("OnMouseDown"), grip, "RightButton")
+suite.check("a right-click on the grip puts the card back at 60%", okRight
+    and ns.db.heatCardScale == 60)
+ns.db.heatCardX, ns.db.heatCardY, ns.db.heatCardScale = 40, 30, 120
+local okReset = pcall(ns.SharedWindow.ResetAllSpots)
+suite.check("Set Default puts the card back in its corner at 60%", okReset
+    and ns.db.heatCardX == nil and ns.db.heatCardY == nil and ns.db.heatCardScale == nil
+    and ns.HeatUI.CardSize() == 60)
 
 -- The loot table's Map button, for the mob it shows.
 local LTU = ns.LootTableUI

@@ -778,13 +778,19 @@ function SettingsUI:BuildWindowsPage()
     end, false)
     controls.rankingsOutside:SetPoint("TOPLEFT", CONTROL_X, -2)
 
-    -- The owner, 2026-10-18: worth per kill without Uncommon and better drops.
-    local uncommonRow = pages:Row("general", 2, L["Skip Uncommon Drops:"],
-        L["Worth per kill leaves out Uncommon, Rare and Epic drops."])
-    controls.rankingsSkipUncommon = Widgets.CreateCheckbox(uncommonRow, L["On"], function(checked)
-        ns.Rankings:SetSkipUncommon(checked)
-    end, false)
-    controls.rankingsSkipUncommon:SetPoint("TOPLEFT", CONTROL_X, -2)
+    -- The owner, 2026-10-18: worth per kill without Uncommon and better
+    -- drops; 2026-11-18, a drop-down of which rarity and better to leave out.
+    local excludeRow = pages:Row("general", 2, L["Exclude Rarity:"],
+        L["Worth per kill leaves out drops of this rarity and better. Pick Rare and Above to count greens but not blues or purples."])
+    local excludeOptions = ns.Rankings.ExcludeOptions()
+    local excludeWidest = 0
+    for _, option in ipairs(excludeOptions) do
+        excludeWidest = math.max(excludeWidest, Theme.TextWidth("small", option.plain) or 0)
+    end
+    controls.rankingsExclude = Widgets.CreateDropdown(excludeRow, excludeOptions, function(value)
+        ns.Rankings:SetExclude(value)
+    end, { width = math.max(140, math.ceil(excludeWidest) + 34) })
+    controls.rankingsExclude:SetPoint("TOPLEFT", CONTROL_X, 0)
 
     -- The owner, 2026-10-27: worth per kill at what a vendor pays.
     local vendorRow = pages:Row("general", 2, L["Vendor Only:"],
@@ -1320,6 +1326,18 @@ function SettingsUI:BuildMapPage()
     end, true)
     controls.markersMinimap:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- How big the marks are on both maps (a player asked, the owner said
+    -- build it, 2026-11-17). Normal is the size they always had.
+    local markerSizeRow = pages:Row("map", 1, L["Marker Size:"],
+        L["How big the marks are on the world map and minimap."])
+    local sizes = ns.MapMarkers.SIZES
+    controls.markerSize = Widgets.CreateChoice(markerSizeRow, {
+        min = 1, max = #sizes, step = 1, value = 2,
+        format = function(index) return ns.MapMarkers.SizeName(sizes[index]) end,
+        onChange = function(index) ns.MapMarkers:SetSize(sizes[index]) end,
+    })
+    controls.markerSize:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- The gold gem on the world map that hides every Farmer mark at once
     -- (a player asked, the owner said build it, 2026-11-10).
     local mapButtonRow = pages:Row("map", 1, L["Map Button:"], nil)
@@ -1750,6 +1768,14 @@ function SettingsUI:BuildSharingPage()
     end, false)
     controls.shareGuild:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Chat Notice (2026-11-18): GuildShare:NoteHeard.
+    local noticeRow = pages:Row("sharing", 2, L["Chat Notice:"],
+        L["Says in chat when drops come in from your guild."])
+    controls.sharedChatNotice = Widgets.CreateCheckbox(noticeRow, L["On"], function(checked)
+        ns.db.sharedChatNotice = checked == true
+    end, false)
+    controls.sharedChatNotice:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- What came in from the guild, and when (GuildShare:Status).
     local guildStatusRow = pages:Row("sharing", 2, L["Guild Status:"], nil)
     GrowRow(guildStatusRow, 30)
@@ -1883,11 +1909,15 @@ function SettingsUI:Refresh()
     controls.share:SetChecked(db.shareData == true)
     controls.shareNames:SetText(db.shareNames or "")
     controls.shareGuild:SetChecked(db.shareGuild == true)
+    controls.sharedChatNotice:SetChecked(db.sharedChatNotice == true)
     controls.shareStatus:SetText(ns.Share:Status() or "")
     controls.guildStatus:SetText(ns.GuildShare:Status() or "")
     if controls.shareDrops then controls.shareDrops:SetChecked(db.shareDrops == true) end
     controls.markersWorld:SetChecked(db.markersWorld ~= false)
     controls.markersMinimap:SetChecked(db.markersMinimap ~= false)
+    for index, size in ipairs(ns.MapMarkers.SIZES) do
+        if size == ns.MapMarkers.Size() then controls.markerSize:SetValue(index, true) end
+    end
     if controls.mapButton then controls.mapButton:SetChecked(db.mapButton ~= false) end
     controls.markersMine:SetChecked(db.markersMyProfessions ~= false)
     controls.heatWorld:SetChecked(db.heatWorld == true)
@@ -1979,7 +2009,7 @@ function SettingsUI:Refresh()
     end
     controls.worldDrops:SetChecked(db.worldDrops ~= false)
     controls.rankingsOutside:SetChecked(db.rankingsOutside == true)
-    controls.rankingsSkipUncommon:SetChecked(db.rankingsSkipUncommon == true)
+    controls.rankingsExclude:SetValue(ns.Rankings.Exclude())
     controls.rankingsVendorOnly:SetChecked(db.rankingsVendorOnly == true)
     controls.trashCan:SetChecked(db.trashCan ~= false)
     controls.openNote:SetChecked(db.openNote ~= false)

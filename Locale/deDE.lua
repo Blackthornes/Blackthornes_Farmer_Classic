@@ -336,6 +336,7 @@ L["%d of %d"] = "%d von %d"
 
 -- Logic/Fishing.lua
 L["open water"] = "offenes Wasser"
+L["fishing school"] = "Fischschwarm"
 L[" in %s"] = " in %s"
 L["Catch rates unlocked for %s%s after %d casts."] = "Fangraten für %s%s nach %d Auswürfen freigeschaltet."
 L[" Best catch: %s %s."] = " Bester Fang: %s %s."
@@ -1353,11 +1354,14 @@ L["Outside dungeons only"] = "Nur außerhalb von Dungeons"
 L["Rankings show only mobs outside dungeons."] = "Die Ranglisten zeigen nur Gegner außerhalb von Dungeons."
 L["Rankings show mobs from dungeons too."] = "Die Ranglisten zeigen auch Gegner aus Dungeons."
 
--- Rankings: skip Uncommon and better (2026-10-18)
-L["Skip Uncommon and better"] = "Ohne Ungewöhnlich und besser"
-L["Worth per kill leaves out Uncommon, Rare and Epic drops."] = "Der Wert pro Kill lässt ungewöhnliche, seltene und epische Beute weg."
-L["Skip Uncommon Drops:"] = "Ohne ungewöhnliche Beute:"
-L["Rankings leave Uncommon and better drops out of worth per kill."] = "Die Ranglisten lassen ungewöhnliche und bessere Beute beim Wert pro Kill weg."
+-- Rankings: exclude a rarity and better (2026-10-18, a drop-down since 2026-11-18)
+L["Exclude Rarity:"] = "Seltenheit weglassen:"
+L["Worth per kill leaves out drops of this rarity and better. Pick Rare and Above to count greens but not blues or purples."] = "Der Wert pro Kill lässt Beute dieser Seltenheit und besser weg. Wähle Selten und besser, dann zählen grüne Sachen, aber keine blauen oder lila."
+L["Nothing"] = "Nichts"
+L["Epic and Above"] = "Episch und besser"
+L["Rare and Above"] = "Selten und besser"
+L["Uncommon and Above"] = "Ungewöhnlich und besser"
+L["Worth per kill leaves out drops that are %s."] = "Der Wert pro Kill lässt diese Beute weg: %s."
 L["Rankings count every drop in worth per kill."] = "Die Ranglisten zählen jede Beute beim Wert pro Kill mit."
 L["Vendor only"] = "Nur Händler"
 L["Worth per kill uses what a vendor pays, not the auction house."] = "Der Wert pro Kill nutzt, was ein Händler zahlt, nicht das Auktionshaus."
@@ -2039,3 +2043,20 @@ L["You can save up to %d farms."] = "Du kannst bis zu %d Farmen speichern."
 L["Turn on Saved Farms in Settings first."] = "Schalte zuerst Gespeicherte Farmen in den Einstellungen ein."
 L["Turns Saved Farms on or off."] = "Schaltet Gespeicherte Farmen an oder aus."
 L["Starts your last farm again."] = "Startet deine letzte Farm noch mal."
+L["Marker Size:"] = "Markergröße:"
+L["How big the marks are on the world map and minimap."] = "Wie groß die Marken auf der Weltkarte und Minikarte sind."
+L["Marker size: %s."] = "Markergröße: %s."
+
+-- Chat Notice for guild drops (2026-11-18)
+L["Chat Notice:"] = "Chat-Hinweis:"
+L["Says in chat when drops come in from your guild."] = "Sagt dir im Chat, wenn Beute von deiner Gilde ankommt."
+L["Got drops for %d mobs from %s in your guild."] = "Beute für %d Gegner von %s aus deiner Gilde bekommen."
+L["Got drops for 1 mob from %s in your guild."] = "Beute für 1 Gegner von %s aus deiner Gilde bekommen."
+
+-- Picked pockets on the card (2026-11-18)
+L["Picked Pockets:"] = "Taschendiebstahl:"
+L["pick"] = "Griff"
+L["picks"] = "Griffe"
+L["pocket picked"] = "Tasche geleert"
+L["pockets picked"] = "Taschen geleert"
+L["%d from %s"] = "%d aus %s"

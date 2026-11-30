@@ -914,10 +914,11 @@ end
 
 --- What kind of thing worth a sparkle the object is: "node", "school",
 --- "chest", "bobber" or "quest", or nil. A hidden source is nothing.
-function NodeSparkle:Kind(name)
+function NodeSparkle:Kind(name, guid)
     if type(name) ~= "string" or name == "" then return nil end
     if ns.DB and ns.DB:IsHiddenSource(name) then return nil end
     if self:IsNode(name) then return "node" end
+    if ns.Fishing and ns.Fishing.IsSchoolObject and ns.Fishing.IsSchoolObject(guid) then return "school" end
     if ns.Fishing and ns.Fishing.IsSchool and ns.Fishing.IsSchool(name) then return "school" end
     if self.IsChest(name) then return "chest" end
     if self:IsBobber(name) then
@@ -1827,7 +1828,7 @@ function NodeSparkle:Refresh()
     end
     if not self:IsEnabled() then self:HideSparkle(); return "off" end
     if not guid then self:HideSparkle(); return "nothing" end
-    local kind = self:Kind(name)
+    local kind = self:Kind(name, guid)
     if not kind then self:HideSparkle(); return "notnode" end
     local plate = self:Plate(guid)
     -- On screen the bobber gets nothing: it bobs off where you cast, and a
@@ -1984,7 +1985,7 @@ function NodeSparkle:Check()
     local kind = type(guid) == "string" and guid:match("^(%a+)%-") or nil
     ns.PrintRaw(("  facing: %s (%s)"):format(tostring(name), tostring(kind or (guid and "?" or "nothing"))))
     ns.PrintRaw(("  a node Farmer knows: %s"):format(name and (self:IsNode(name) and "yes" or "no") or "-"))
-    ns.PrintRaw(("  kind: %s"):format(name and tostring(self:Kind(name) or "none") or "-"))
+    ns.PrintRaw(("  kind: %s"):format(name and tostring(self:Kind(name, guid) or "none") or "-"))
     local skill, need = self:NodeNeeds(name)
     local color = self.shownColor or self.GOLD
     ns.PrintRaw(("  colors: %s, needs %s %s, corpses %s, skinnable corpse: %s, colour %.2f %.2f %.2f"):format(

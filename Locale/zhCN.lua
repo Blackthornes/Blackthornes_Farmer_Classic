@@ -335,6 +335,7 @@ L["%d of %d"] = "%d / %d"
 
 -- Logic/Fishing.lua
 L["open water"] = "开阔水域"
+L["fishing school"] = "鱼群"
 L[" in %s"] = " 在%s"
 L["Catch rates unlocked for %s%s after %d casts."] = "抛竿 %3$d 次后，%1$s%2$s 的钓鱼掉落率解锁了。"
 L[" Best catch: %s %s."] = " 最好的渔获：%s %s。"
@@ -1347,11 +1348,14 @@ L["Outside dungeons only"] = "只看副本外"
 L["Rankings show only mobs outside dungeons."] = "排行只显示副本外的怪物。"
 L["Rankings show mobs from dungeons too."] = "排行也会显示副本里的怪物。"
 
--- Rankings: skip Uncommon and better (2026-10-18)
-L["Skip Uncommon and better"] = "不算优秀及更好"
-L["Worth per kill leaves out Uncommon, Rare and Epic drops."] = "每次击杀的价值不算优秀、精良和史诗掉落。"
-L["Skip Uncommon Drops:"] = "不算优秀掉落："
-L["Rankings leave Uncommon and better drops out of worth per kill."] = "排行的每次击杀价值不算优秀及更好的掉落。"
+-- Rankings: exclude a rarity and better (2026-10-18, a drop-down since 2026-11-18)
+L["Exclude Rarity:"] = "排除品质："
+L["Worth per kill leaves out drops of this rarity and better. Pick Rare and Above to count greens but not blues or purples."] = "每次击杀价值不算这个品质及以上的掉落。选“精良及以上”就会算绿色物品，但不算蓝色和紫色。"
+L["Nothing"] = "不排除"
+L["Epic and Above"] = "史诗及以上"
+L["Rare and Above"] = "精良及以上"
+L["Uncommon and Above"] = "优秀及以上"
+L["Worth per kill leaves out drops that are %s."] = "每次击杀价值不算这些掉落：%s。"
 L["Rankings count every drop in worth per kill."] = "排行的每次击杀价值会算上每一种掉落。"
 L["Vendor only"] = "只算商人"
 L["Worth per kill uses what a vendor pays, not the auction house."] = "每次击杀的价值按商人收购价算，不按拍卖行。"
@@ -2033,3 +2037,20 @@ L["You can save up to %d farms."] = "最多可以保存 %d 个刷货。"
 L["Turn on Saved Farms in Settings first."] = "请先在设置里打开保存刷货。"
 L["Turns Saved Farms on or off."] = "打开或关闭保存刷货。"
 L["Starts your last farm again."] = "再来一次上次的刷货。"
+L["Marker Size:"] = "标记大小："
+L["How big the marks are on the world map and minimap."] = "世界地图和小地图上标记的大小。"
+L["Marker size: %s."] = "标记大小：%s。"
+
+-- Chat Notice for guild drops (2026-11-18)
+L["Chat Notice:"] = "聊天提示："
+L["Says in chat when drops come in from your guild."] = "收到公会的掉落数据时，在聊天框里告诉你。"
+L["Got drops for %d mobs from %s in your guild."] = "收到 %d 种怪物的掉落，来自公会成员 %s。"
+L["Got drops for 1 mob from %s in your guild."] = "收到 1 种怪物的掉落，来自公会成员 %s。"
+
+-- Picked pockets on the card (2026-11-18)
+L["Picked Pockets:"] = "偷窃:"
+L["pick"] = "次"
+L["picks"] = "次"
+L["pocket picked"] = "次偷窃"
+L["pockets picked"] = "次偷窃"
+L["%d from %s"] = "%d 件，来自 %s"

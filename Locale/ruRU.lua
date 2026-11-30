@@ -338,6 +338,7 @@ L["%d of %d"] = "%d из %d"
 
 -- Logic/Fishing.lua
 L["open water"] = "открытая вода"
+L["fishing school"] = "косяк рыбы"
 L[" in %s"] = " в %s"
 L["Catch rates unlocked for %s%s after %d casts."] = "Шансы улова для %s%s открыты после %d забросов."
 L[" Best catch: %s %s."] = " Лучший улов: %s %s."
@@ -1354,11 +1355,14 @@ L["Outside dungeons only"] = "Только вне подземелий"
 L["Rankings show only mobs outside dungeons."] = "Рейтинг показывает только противников вне подземелий."
 L["Rankings show mobs from dungeons too."] = "Рейтинг показывает и противников из подземелий."
 
--- Rankings: skip Uncommon and better (2026-10-18)
-L["Skip Uncommon and better"] = "Без необычных и лучше"
-L["Worth per kill leaves out Uncommon, Rare and Epic drops."] = "Цена за убийство не учитывает необычную, редкую и эпическую добычу."
-L["Skip Uncommon Drops:"] = "Без необычной добычи:"
-L["Rankings leave Uncommon and better drops out of worth per kill."] = "Рейтинг не учитывает необычную и лучшую добычу в цене за убийство."
+-- Rankings: exclude a rarity and better (2026-10-18, a drop-down since 2026-11-18)
+L["Exclude Rarity:"] = "Исключить редкость:"
+L["Worth per kill leaves out drops of this rarity and better. Pick Rare and Above to count greens but not blues or purples."] = "Цена за убийство не учитывает добычу этой редкости и выше. Выбери «Редкий и выше», чтобы считать зелёные вещи, но не синие и фиолетовые."
+L["Nothing"] = "Ничего"
+L["Epic and Above"] = "Эпический и выше"
+L["Rare and Above"] = "Редкий и выше"
+L["Uncommon and Above"] = "Необычный и выше"
+L["Worth per kill leaves out drops that are %s."] = "Цена за убийство не учитывает эту добычу: %s."
 L["Rankings count every drop in worth per kill."] = "Рейтинг учитывает всю добычу в цене за убийство."
 L["Vendor only"] = "Только торговец"
 L["Worth per kill uses what a vendor pays, not the auction house."] = "Цена за убийство берёт то, что платит торговец, а не аукцион."
@@ -2040,3 +2044,20 @@ L["You can save up to %d farms."] = "Можно сохранить до %d фа�
 L["Turn on Saved Farms in Settings first."] = "Сначала включи Сохранённые фармы в настройках."
 L["Turns Saved Farms on or off."] = "Включает или выключает Сохранённые фармы."
 L["Starts your last farm again."] = "Запускает твой последний фарм снова."
+L["Marker Size:"] = "Размер меток:"
+L["How big the marks are on the world map and minimap."] = "Размер меток на карте мира и миникарте."
+L["Marker size: %s."] = "Размер меток: %s."
+
+-- Chat Notice for guild drops (2026-11-18)
+L["Chat Notice:"] = "Уведомление в чате:"
+L["Says in chat when drops come in from your guild."] = "Сообщает в чате, когда приходит добыча от гильдии."
+L["Got drops for %d mobs from %s in your guild."] = "Получена добыча с существ (%d) от %s из твоей гильдии."
+L["Got drops for 1 mob from %s in your guild."] = "Получена добыча с 1 существа от %s из твоей гильдии."
+
+-- Picked pockets on the card (2026-11-18)
+L["Picked Pockets:"] = "Обчищенные карманы:"
+L["pick"] = "раз"
+L["picks"] = "раз"
+L["pocket picked"] = "обчищенного кармана"
+L["pockets picked"] = "обчищенных карманов"
+L["%d from %s"] = "%d из %s"
