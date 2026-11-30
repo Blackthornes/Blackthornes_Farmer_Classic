@@ -121,6 +121,8 @@ Copied over since, one at a time:
   hunt window (`2a52160` put the hunt in the board), `1718746` on by
   default, `79c9c4c` the round fold, and Save Farm (Classic has no saved
   farms). See "The Zone Board" in `docs/CLASSIC_DIFFERENCES.md`.
+- `25574f0`, `cdbcd82`, `084a8c2` and `6ff2ecd` the session timer strip on
+  Kills & Loot (2026-11-30, as they are, off unless ticked).
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
