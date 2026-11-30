@@ -115,6 +115,8 @@ Copied over since, one at a time:
 - `974998c` the world map gem that hides every Farmer mark, and camps only
   while the Grind tab is open (2026-11-15, as it is, after the owner saw a
   mockup; "Map Button:" on the Map & goals page).
+- `25574f0`, `cdbcd82`, `084a8c2` and `6ff2ecd` the session timer strip on
+  Kills & Loot (2026-11-30, as they are, off unless ticked).
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
