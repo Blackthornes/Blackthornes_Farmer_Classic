@@ -382,6 +382,25 @@ the same way), and `/farm share guild on|off`. `/farm share guild check` (typed 
 each guildmate's sync stands (2026-11-07, from Forever). Tested in `tools/test_guildshare.lua` (three accounts and an alt
 over a pretend chat). Not yet seen in game.
 
+Chat Notice (the owner said build it, 2026-11-18, from a mockup with the
+words; Forever's `9665ea7`): "Chat Notice:" on the Sharing page under YOUR
+GUILD, saved `sharedChatNotice` (off unless ticked; never rename it).
+`GuildShare:NoteHeard` (from `Received`) adds up a guildmate's records and
+says one line once they stop (`NOTICE_QUIET`), naming them in full. Never
+announced in release notes. Tested in `tools/test_guildshare.lua`.
+
+Guild drops in the loot window (the owner said build it, 2026-11-18, from
+two mockups; Forever's `59c0981`): with guild sharing on, a mob's loot
+window lists items only the guild found from the player's first kill, with
+the player's own "0 of N" and "x0" and no rate. From `MIN_KILLS` on those
+rows get a rate blended like the rest (`LootTableUI.Blend`). Kills, Total
+and Dropped stay the player's own; nothing says "guild" in the window. Rows
+from the guild that come in while the window is open on that mob play an
+arrival once (`LootTableUI.PlayArrival`: slide and fade in, a gold left
+edge and glow that fade, a light across the name); "subtle" effects keep
+only the edge, "off" none. Tested in `tools/test_guildshare.lua` and
+`tools/test_loottable.lua`.
+
 ## Sending drops to Blackthornes
 
 The owner asked (2026-10-15): players can opt in to send their drop
@@ -499,6 +518,24 @@ section "f"), so the pace never leaves the account.
 `FishLine`; `UI/Grinding.lua` the `fish` layout, `CatchText`, `FishTexts`,
 `FishZoneText`, `FishRows`. `/farm grind fish`. Tested in
 `tools/test_fishview.lua`. Not yet seen in game.
+
+## Schools told by the game
+
+From Forever's `50feede` and `213812d` (the owner, 2026-11-16 and 11-20:
+school detection missed schools). Schools were known only by English name
+endings and only when moused over just before the cast. Now the loot window
+helps (`Fishing:SchoolFromLoot`): a school's catch comes from the school and
+open water's from the bobber (entry `Fishing.BOBBER_ID`), both in
+`GetLootSourceInfo`. One object owning two casts' catch is a school; its
+entry ID is kept account wide in `fishingSchools[id] = name` (never rename
+it), and every school of that kind counts from then on, in every language.
+The bobber means open water only once `fishingSchools` holds a school; until
+then the mouse over and the recast guess stand. `Fishing.IsSchoolObject(guid)`
+lets the sparkles call a learned school a school. On Era `/farm fishing
+check` stays the bite probe (`UI/FishingCheck.lua`), so Forever's check is
+`/farm fishing schools check` (typed only, `ns.KeepCheck`, English only),
+keeping the last 8 catches' sources. Tested in `tools/test_fishschools.lua`.
+Not yet seen in game.
 
 ## Camp worth on the Grind tab (Classic first)
 
@@ -675,6 +712,11 @@ level, spots, `GrindGather.paceVersion` (moved by `NoteGather` and
 `NoteSkin`) or `DB.hiddenVersion` move. Hidden nodes and sources are left
 out, and guild data never reaches it. Tested in
 `tools/test_gathertocap.lua`. Not yet seen in game.
+
+`GatherToCap.ReadSkill` skips an empty (0) skill line and takes the
+highest line named for the skill (Forever's `1ba0af8`; tested in
+`tools/test_fishingbar_german.lua`). Forever's Add Lure greying by the
+lure's own skill line was not taken: Era's fishing bar is older.
 
 ## Gather Route
 
@@ -995,8 +1037,10 @@ the nameplates (`Tracker:KeyHere`, the zone you are in) read the line's
 tally (`Tracker:Tally`, `Tallies`, `Lines`, `IsSplit`). A plain name is
 still the whole. Kills from before were laid out once at login, before any
 loot, from the player's own loot records (`Tracker:SeedAllZones`; one zone
-is copied whole). Milestones, fanfares, goals, Stats and Moments still
-count the whole name. Never shared (Share's whitelist). Tested in
+is copied whole). The drop rates fanfare plays at the 20th kill of the
+line (2026-11-17, from Forever: a 9th kill on its line had played it;
+tested in `tools/test_unlockline.lua`). The 100th and later fanfares,
+milestones, goals, Stats and Moments still count the whole name. Never shared (Share's whitelist). Tested in
 `tools/test_zonelines.lua`.
 
 ## Drops only
@@ -1543,6 +1587,22 @@ and the rank-up order follow (it moves `outsideVersion`). `Value:ForMob` is
 untouched, so tooltips and the loot table still count every drop. Tested in
 `tools/test_rankingsuncommon.lua`. Not yet seen in game.
 
+Exclude Rarity (a player asked, the owner said build it 2026-11-18, from a
+mockup; from Forever's `9153cbf`): the tick box became a drop-down,
+"Exclude Rarity:" on the tab (on the second line after Vendor only on Era,
+`RankingsUI.exclude`) and on the General page of Settings
+(`controls.rankingsExclude`), with "Nothing" (the default, every drop),
+"Epic and Above", "Rare and Above" and "Uncommon and Above" (the old box
+ticked), each in its rarity's colour. Saved as `rankingsExclude` ("none",
+"epic", "rare", "uncommon"; account wide, never rename it).
+`Rankings.Exclude()` reads it, else an old save's `rankingsSkipUncommon =
+true` as "uncommon"; `Rankings:SetExclude` keeps `rankingsSkipUncommon` in
+step and never deletes it. `Rankings.WithoutQuality(value, details, from)`
+takes out drops of quality `from` and better (`EXCLUDE_FROM`); Vendor only
+(`Rankings.AtVendor`) is applied after it. `/farm rankings exclude
+none|epic|rare|uncommon`; the old `/farm rankings uncommon [on|off]` still
+works.
+
 ## Rankings at vendor prices (Classic only)
 
 The owner said build it (2026-10-27, from a mockup): "Vendor only" on the
@@ -1827,6 +1887,16 @@ cells by one all round and traces their edge by marching squares, laid on
 the world map a slice a frame after the dots and on the minimap through
 `MinimapOffset` (`MAX_WORLD_EDGES`, `MAX_MINIMAP_EDGES`).
 
+The card on the world map can be sized (the owner, 2026-11-18, from a
+mockup; Forever's `d31583b`). On Era it starts at `HeatUI.CARD_SIZE` (60%,
+Era's map is smaller than Forever's, whose card starts at 70%) and wears
+the house size grip (`Widgets.CreateSizeGrip`, 50% to 150%, right-click
+back to 60% through the grip's `default` option), saved as `heatCardScale`
+(never rename it). `PlaceCard` and `CardRoom` turn the saved spot into the
+card's own by the ratio of the two scales, so it stays inside the map at
+any size. Window Spots' Set Default runs `HeatUI:ResetCard` (signed up as
+`farmer.heatcard`). Tested in `tools/test_heat.lua`.
+
 ## Kills on the mob tooltip
 
 The owner asked (2026-10-13) for a mob's tooltip to say how many you have
@@ -2092,6 +2162,16 @@ markers on the Map & goals page (`markersMyProfessions`, on unless
 unticked, account wide, never rename it) and `/farm markers mine
 [on|off]`. Tested in `tools/test_myprofessions.lua`. Not yet seen in game.
 
+Marker Size (a player asked, the owner said build it, 2026-11-17, from a
+mockup; from Forever's `a61d74a`): "Marker Size:" on the Map & goals page,
+with Small, Normal and Large (`MapMarkers.SIZES`, scales 0.6, 1, 1.4), and
+`/farm markers size small|normal|large`. It scales both the world map and
+minimap pins (`MapMarkers.SizeScale()`), and world pins join at
+`JOIN_PIXELS` times the size. Saved account wide as `markerSize` (never
+rename it); Normal saves nothing, so nobody's maps change until another
+size is picked. Tested in `tools/test_markers.lua` and
+`tools/test_settings.lua`.
+
 ## Quest count over quest mobs
 
 The owner picked it (2026-10-13, from a mockup of three light touches):
@@ -2338,6 +2418,25 @@ counts; a line that comes first waits `LINE_WAIT` seconds for its window.
 Drop rates, kill tallies, coin and the kill goal still read the window, and
 solo play is unchanged (`Tracker:GiveYou`). Nothing saved, no setting, no
 new words. Tested in `tools/test_partyloot.lua`.
+
+## Picked pockets on the card
+
+The owner said build it (2026-11-18, from a mockup; Forever's `99fe476`).
+Pocket loot still goes to the Loot tab and session gold, and now also onto
+its mob's open card: `Tracker:NotePocket` counts pockets, coin and items per
+mob in `sessionPockets`, `sessionPocketCopper` and
+`sessionPocketFrom[item][mob]` (session only, kept by "Between sessions"
+through `Session.FIELDS`; never rename them). `TrackerUI:PocketLines` draws
+"Picked Pockets:" with "N picks, coin" and the items as icons, hover "N from
+M pockets picked". Never a kill, never a rate. A mob with pockets but no
+kills has no card. Tested in `tools/test_pockets.lua`. Not yet seen in game.
+
+## Lucky cheers only for rare drops
+
+From Forever's `5223bb7`: Moments' Lucky and Finally cheers go only to green
+or better drops, one Lucky per item a session, and from 50 kills the
+player's own rate is used when it is clearly higher than the listed one.
+Like every cheer, never announced. Tested in `tools/test_moments.lua`.
 
 ## What's New
 

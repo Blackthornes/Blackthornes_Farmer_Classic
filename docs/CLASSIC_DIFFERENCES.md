@@ -258,9 +258,11 @@ used only once the character knows it, so they need no change.
 
 ## The Kill Heat card
 
-- Drawn at `HeatUI.CARD_SCALE` (0.6) in `UI/Heat.lua` (2026-10-30): Era's
-  world map is small, and at full size the card hid much of it. Its saved
-  place stays in the map's units.
+- Starts at 60% (`HeatUI.CARD_SIZE` in `UI/Heat.lua`, 2026-10-30): Era's
+  world map is small, and at full size the card hid much of it. Since
+  2026-11-30 it can be sized with its grip like Forever's (whose card starts
+  at 70%), and right-click puts it back to 60%. Its saved place stays in
+  the map's units.
 
 ## The panel redraw after loot
 
@@ -294,3 +296,13 @@ Forever turned Gather Route and the Route Window on for every player
 (`1718746`). Classic keeps both off unless ticked (`gatherRoute`,
 `routeWindow` nil reads off). Classic has no Farm HUD, so the route never
 feeds one.
+
+## Changes taken 2026-11-30
+
+- Exclude Rarity sits on the Rankings tab's second line, after Vendor only,
+  since Classic's top row is full; in Settings it stays on the General page
+  where Skip Uncommon Drops was.
+- Fishing schools: `/farm fishing check` is still Classic's bite probe, so
+  Forever's schools check is typed `/farm fishing schools check`.
+- Add Lure: Forever greys a lure by its own skill line; Era's fishing bar is
+  older and was left as it is.

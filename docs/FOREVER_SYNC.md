@@ -129,6 +129,17 @@ Copied over since, one at a time:
   Farms, the Farms tab, Last Farm and runs (2026-11-30). Left out:
   `d85c2c6` (on by default; Classic keeps it off) and `a20a00a` (the run
   graph).
+- `14a60aa` loot feed rows show the item's tooltip on hover, `5223bb7` Lucky
+  and Finally cheers only for truly rare drops, `50feede` and `213812d`
+  schools told by the loot window (Classic's check is `/farm fishing schools
+  check`), `1ba0af8` only its `GatherToCap.ReadSkill` part (Era's fishing
+  bar is older), `a61d74a` Marker Size, `44550ad` the 20th-kill fanfare by
+  line, `9665ea7` guild Chat Notice, `59c0981` guild finds in the loot
+  window, `d31583b` the sizable Kill Heat card (starts at 60% on Era),
+  `99fe476` picked pockets on the card and `9153cbf` Exclude Rarity (on the
+  tab's second line after Vendor only) (2026-11-30). Not taken: `0fb4ec7`
+  (a shared file, left for its own all-five change) and `0ccd3da` (nothing
+  on Classic for it to fix).
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
