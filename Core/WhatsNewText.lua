@@ -5,11 +5,13 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
-    { version = "0.12.0", lines = {
-        "Loot Beacons put a beam over a body that still has loot.",
-        "A map button hides every Farmer mark on the world map.",
-        "Mute All Sounds quiets every Blackthornes sound at once.",
-        "Windows remember where you drag them.",
+    { version = "0.13.0", lines = {
+        "Gather Route plans a short loop through your herb and ore spots.",
+        "A session timer sits under Kills & Loot.",
+        "Saved Farms keeps your favorite farms and how each run went.",
+        "The Zone Board lists the mobs in the zone you stand in.",
+        "Rankings can leave out drops by rarity.",
+        "Map markers come in three sizes.",
     } },
     { version = "0.11.0", lines = {
         "The Top 15 window can be dragged anywhere and remembers its place.",
