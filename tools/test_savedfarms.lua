@@ -405,6 +405,7 @@ suite.check("an old save loads with Saved Farms off", ns3.SavedFarms.On() == fal
 -- and after it (2026-11-20: a run that looted 3g was kept as 0).
 local ns5 = Login()
 local F5 = ns5.SavedFarms
+F5:SetOn(true)
 ns5.Value.UnitPrice = function() return nil end
 copper = 50000
 local cleared = F5:Save({ name = "Silk Cloth", item = "Silk Cloth", amount = 60, how = "goal" })
