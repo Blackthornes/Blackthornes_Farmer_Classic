@@ -124,6 +124,11 @@ Copied over since, one at a time:
   `0b574e2` only the Route Window's fight fix (its Saved Farms part is left
   for that work), and from `75995f5` only the 90 yard reach (no Farm HUD on
   Classic). `1718746`, which turned them on for everyone, was not taken.
+- `976796f`, `8bbad44`, `fc79d6f`, `e6ed298`, `bfcc803`, `8ac9ec8`,
+  `47bbf2b` and the Saved Farms parts of `0b574e2` and `287338e`: Saved
+  Farms, the Farms tab, Last Farm and runs (2026-11-30). Left out:
+  `d85c2c6` (on by default; Classic keeps it off) and `a20a00a` (the run
+  graph).
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.

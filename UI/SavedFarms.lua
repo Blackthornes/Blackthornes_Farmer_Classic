@@ -88,6 +88,15 @@ SavedFarmsUI.HOWS = {
     { value = "goal", text = L["Goal Only"], tip = L["sets the goal and nothing else."] },
 }
 
+--- The ways this copy can run: Route Mode only where there is a gather route.
+function SavedFarmsUI.Hows()
+    local list = {}
+    for _, how in ipairs(SavedFarmsUI.HOWS) do
+        if how.value ~= "route" or ns.GatherRoute then list[#list + 1] = how end
+    end
+    return list
+end
+
 --------------------------------------------------------------------------------
 -- Cells
 --------------------------------------------------------------------------------
@@ -861,12 +870,12 @@ function SavedFarmsUI:BuildBox()
 
     local howLine = Line(L["How:"])
     local hows = {}
-    for _, how in ipairs(SavedFarmsUI.HOWS) do hows[#hows + 1] = { text = how.text, value = how.value } end
+    for _, how in ipairs(SavedFarmsUI.Hows()) do hows[#hows + 1] = { text = how.text, value = how.value } end
     frame.how = Widgets.CreateDropdown(howLine, hows, function() SavedFarmsUI:MobState() end, { width = controlW })
     frame.how:SetPoint("LEFT", LABEL_W, 0)
     HoverTip(howLine, function()
         local lines = { L["How:"] }
-        for _, how in ipairs(SavedFarmsUI.HOWS) do lines[#lines + 1] = how.text .. ": " .. how.tip end
+        for _, how in ipairs(SavedFarmsUI.Hows()) do lines[#lines + 1] = how.text .. ": " .. how.tip end
         return lines
     end)
     howLine:EnableMouse(true)

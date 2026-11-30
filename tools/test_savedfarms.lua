@@ -319,6 +319,11 @@ UI.box.zone:SetOptions(zones)
 UI.box.zone:SetValue(2)
 UI:ZonePicked("Kolkar Mauler")
 suite.check("a mob can be picked", UI.box.mob:IsEnabled() and UI:BoxFields().zone == "Desolace")
+suite.check("Route Mode only with the gather route", (function()
+    local has = false
+    for _, how in ipairs(UI.Hows()) do if how.value == "route" then has = true end end
+    return has == (ns.GatherRoute ~= nil) and #UI.Hows() == (ns.GatherRoute and 4 or 3)
+end)())
 UI.box.how:SetValue("route")
 UI:MobState()
 suite.check("Route Mode greys Mob:", not UI.box.mob:IsEnabled() and UI:BoxFields().mob == nil)

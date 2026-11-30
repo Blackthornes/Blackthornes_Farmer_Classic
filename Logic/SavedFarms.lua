@@ -204,9 +204,9 @@ function SavedFarms.PageFor(item)
 end
 
 --- How a new farm for `item` starts out: a route for herbs, ore and
---- leather, else the arrow to the spot.
+--- leather where the addon has a gather route, else the arrow to the spot.
 function SavedFarms.DefaultHow(item)
-    if SavedFarms.PageFor(item) then return "route" end
+    if ns.GatherRoute and SavedFarms.PageFor(item) then return "route" end
     return "spot"
 end
 
