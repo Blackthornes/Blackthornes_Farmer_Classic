@@ -123,6 +123,13 @@ Copied over since, one at a time:
   farms). See "The Zone Board" in `docs/CLASSIC_DIFFERENCES.md`.
 - `25574f0`, `cdbcd82`, `084a8c2` and `6ff2ecd` the session timer strip on
   Kills & Loot (2026-11-30, as they are, off unless ticked).
+- `ce23bcf`, `0cbd122`, `cb2d4d2`, `7bad3dc`, `d8e4fda`, `fdeed35`, `0cb5201`,
+  `4750b90`, `7517476`, `d493b33`, `88865f8`, `6f22526`, `3121bc7`, `0cbc187`,
+  `5fe7cee`, `e4bb186` and `ac7f26d` Gather Route, Route Mode, Leveling Mode
+  and the Route Window (2026-11-30, as they are, off unless ticked). From
+  `0b574e2` only the Route Window's fight fix (its Saved Farms part is left
+  for that work), and from `75995f5` only the 90 yard reach (no Farm HUD on
+  Classic). `1718746`, which turned them on for everyone, was not taken.
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.

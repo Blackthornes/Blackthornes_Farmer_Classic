@@ -26,6 +26,7 @@ ns.RecapUI:Build()
 ns.XPBarUI:Build()
 ns.LootFeed:Build()
 ns.ZoneBoardUI:Build()
+ns.RouteWindow:Build()
 
 local function Near(a, b) return type(a) == "number" and math.abs(a - b) < 0.001 end
 local function Settle() ns.Motion:FinishAll() end
@@ -61,10 +62,10 @@ end
 -- Each key is its own.
 local keys = {}
 for _, id in ipairs(SeeThrough.ORDER) do keys[SeeThrough.PANELS[id].key] = true end
-suite.check("seven keys of their own", (function()
+suite.check("eight keys of their own", (function()
     local n = 0
     for _ in pairs(keys) do n = n + 1 end
-    return n == 7 and not keys.trackerSeeThrough
+    return n == 8 and not keys.trackerSeeThrough
 end)())
 
 for _, id in ipairs(SeeThrough.ORDER) do
@@ -186,7 +187,7 @@ suite.check("off puts the bar back", Near(xp.fill._alpha, 1) and Near(xp.rested.
 
 -- All six sit together on the UI page (the owner, 2026-10-17).
 for _, control in ipairs({ "seeThrough", "goalsSeeThrough", "goalSpotsSeeThrough",
-    "rankUpSeeThrough", "recapSeeThrough", "xpBarSeeThrough", "lootFeedSeeThrough" }) do
+    "rankUpSeeThrough", "recapSeeThrough", "xpBarSeeThrough", "lootFeedSeeThrough", "zoneBoardSeeThrough", "routeWindowSeeThrough" }) do
     local found
     for _, entry in ipairs(ns.SettingsUI.pages.searchables or {}) do
         if entry.frame == controls[control]._parent then found = entry.page end

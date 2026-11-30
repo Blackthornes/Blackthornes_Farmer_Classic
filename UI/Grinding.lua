@@ -46,6 +46,8 @@ GrindingUI.LAYOUTS = {
     leather = { "type", "mob", "level", "skill", "gives", "worth", "count", "kills", "badge" },
     nodes = { "mob", "skill", "gives", "count", "spots", "respawn", "worth", "hour" },
     fish = { "mob", "count", "gives", "worth", "hour" },
+    -- The Gather Route draws its own view (UI/GatherRoute.lua) over the list.
+    route = { "mob" },
 }
 -- Every column any view has.
 local ALL_KEYS = { "type", "mob", "level", "skill", "gives", "worth", "count", "kills", "spots", "respawn", "hour",
@@ -70,6 +72,14 @@ local INDENT = "     "
 --- The view the list is in: "mobs", "leather", "nodes" or "fish".
 function GrindingUI.Layout()
     local gives = ns.Grinding:Gives()
+    -- Route Mode ticked on Herbs, Ore or Leather swaps the list for the
+    -- route of that page's spots.
+    local route = ns.GatherRoute
+    local page = route and route.PAGES and route.PAGES[gives]
+    if page and route.IsOn() and route.RouteMode(gives) then
+        route:SetPage(page)
+        return "route"
+    end
     if ns.Grinding.IsNodeView(gives) then return "nodes" end
     if ns.Grinding.IsFishView(gives) then return "fish" end
     if gives == "skinning" then return "leather" end
@@ -227,6 +237,32 @@ function GrindingUI:Build(frame)
         self.givesChips[#self.givesChips + 1] = chip
     end
 
+    -- Route Mode (Herbs, Ore and Leather): the route of that page's spots
+    -- in the list's place while ticked.
+    local routeTick = Widgets.CreateCheckbox(filters, L["Route Mode:"], function(checked)
+        local gives = Grinding:Gives()
+        if ns.GatherRoute then ns.GatherRoute:SetRouteMode(gives, checked) end
+        GrindingUI:Render(true)
+    end)
+    routeTick:HookScript("OnEnter", function(box)
+        local tip = GrindingUI.ROUTE_TIPS[Grinding:Gives() or ""]
+        if not tip or not GameTooltip then return end
+        GameTooltip:SetOwner(box, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(tip, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    routeTick:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    routeTick.ownWidth = true
+    do
+        -- Wide enough for its words as the game draws them, in any language.
+        local ok, drawn = pcall(routeTick.label.GetStringWidth, routeTick.label)
+        if ok and type(drawn) == "number" and drawn + 24 > routeTick:GetWidth() then
+            routeTick:SetWidth(math.ceil(drawn) + 24)
+        end
+    end
+    routeTick:Hide()
+    self.routeTick = routeTick
+
     -- The order of the camps. Up in the top row beside My level, where
     -- there is room: on the chip row it ran into Skinning (2026-10-10).
     local sort = Chip(band, GrindingUI.SortText(), function()
@@ -279,6 +315,8 @@ function GrindingUI:Build(frame)
     -- views (UI/GatherToCap.lua); PlacePath makes room for it.
     if ns.GatherToCapUI then ns.GatherToCapUI:Build(panel) end
     self.pathRoom = 0
+    -- The Gather Route's view covers the list while its chip is picked.
+    if ns.GatherRouteUI then ns.GatherRouteUI:Build(panel) end
 
     local list = Widgets.CreateRowList(panel, {
         rowHeight = ROW_HEIGHT,
@@ -406,6 +444,7 @@ function GrindingUI:LayoutChips()
     -- in place, greyed and not clickable, so the chips after them never move.
     local gives = ns.Grinding:Gives()
     local nodes = ns.Grinding.IsNodeView(gives) or ns.Grinding.IsFishView(gives)
+        or GrindingUI.Layout() == "route"
     for _, chip in ipairs(self.typeChips) do
         chip:Show()
         chip.resting = nodes
@@ -422,6 +461,18 @@ function GrindingUI:LayoutChips()
         else
             chip:Show()
             chips[#chips + 1] = { chip, index == 1 and GROUP_GAP or 0 }
+        end
+    end
+    -- Route Mode: at the end of the chip row on Herbs, Ore and Leather,
+    -- only while the Gather Route is on in Settings.
+    local routeTick = self.routeTick
+    if routeTick then
+        if GrindingUI.OffersRouteMode(gives) then
+            routeTick:Show()
+            routeTick:SetChecked(ns.GatherRoute.RouteMode(gives))
+            chips[#chips + 1] = { routeTick, GROUP_GAP }
+        else
+            routeTick:Hide()
         end
     end
 
@@ -443,8 +494,8 @@ function GrindingUI:LayoutChips()
     local x, line = 0, 0
     for _, entry in ipairs(chips) do
         local chip, gap = entry[1], entry[2]
-        local width = ChipWidth(chip)
-        chip:SetWidth(width)
+        local width = chip.ownWidth and chip:GetWidth() or ChipWidth(chip)
+        if not chip.ownWidth then chip:SetWidth(width) end
         if x > 0 and x + gap + width > room then
             x, line, gap = 0, line + 1, 0
         elseif x == 0 then
@@ -604,6 +655,22 @@ GrindingUI.GIVES_TIPS = {
     herbs = { L["Herbs"], L["Zones with herbs, and what yours were worth. Click again for mobs."] },
     fish = { L["Fish"], L["The spots you fished, and what your casts were worth. Click again for mobs."] },
 }
+
+-- Route Mode's hover on each page.
+GrindingUI.ROUTE_TIPS = {
+    herbs = L["Plan a loop through your herb spots here. The arrow leads you stop to stop. Untick it to see the list again."],
+    ore = L["Plan a loop through your vein spots here. The arrow leads you stop to stop. Untick it to see the list again."],
+    skinning = L["Plan a loop through your skinning spots here. The arrow leads you stop to stop. Untick it to see the list again."],
+}
+
+--- Does page `gives` show the Route Mode tick? Herbs, Ore and Leather, while
+--- the Gather Route is on in Settings.
+function GrindingUI.OffersRouteMode(gives)
+    local route = ns.GatherRoute
+    if not (route and route.PAGES and route.PAGES[gives] and route.IsOn()) then return false end
+    if gives == "skinning" and not ns.Grinding.OffersLeather() then return false end
+    return true
+end
 
 --------------------------------------------------------------------------------
 -- Rows
@@ -1641,6 +1708,11 @@ function GrindingUI:Render(arrive)
         self.zones = zones
         camps = {}
         rows = self:NodeRows(zones, low, high)
+    elseif layout == "route" then
+        -- The route draws itself over the list (UI/GatherRoute.lua).
+        self.zones = nil
+        camps = {}
+        rows = {}
     elseif layout == "fish" then
         -- Your own casts, whatever the level boxes say: a spot has no level.
         self.zones = nil
@@ -1663,6 +1735,7 @@ function GrindingUI:Render(arrive)
     end
 
     local width = self:FitColumns(rows, layout)
+    self:ShowRoute(layout == "route")
 
     self.list:SetData(rows, not arrive)
     if arrive then self.list:Arrive() end
@@ -1674,6 +1747,22 @@ function GrindingUI:Render(arrive)
     if ns.UI and ns.UI.frame and ns.UI.tab == "grind" then ns.UI:ApplySize() end
 
     return width
+end
+
+--- Show the Gather Route's view over the list, or put the list back.
+function GrindingUI:ShowRoute(on)
+    local routeUI = ns.GatherRouteUI
+    if not routeUI or not routeUI.frame then return end
+    local was = self.routeShown
+    self.routeShown = on
+    routeUI:Toggle(self, on)
+    if on then
+        local ok, words = pcall(routeUI.Update, routeUI)
+        if ok and type(words) == "string" then self.footer:SetText(words) end
+        if not ok and ns.Debug then ns.Debug("gather route: " .. tostring(words)) end
+    elseif was then
+        self:PlaceHeadings()
+    end
 end
 
 --- "Hide skinning" moved: the chips are laid out again (the Skinning

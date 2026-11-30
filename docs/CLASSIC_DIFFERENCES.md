@@ -292,3 +292,10 @@ used only once the character knows it, so they need no change.
   turned it on for everyone. Save Farm is hidden, since Classic has no
   saved farms, and the board has no round fold button (`FoldWindow:Opener`
   is not in Classic's fold file).
+
+## Gather Route off by default
+
+Forever turned Gather Route and the Route Window on for every player
+(`1718746`). Classic keeps both off unless ticked (`gatherRoute`,
+`routeWindow` nil reads off). Classic has no Farm HUD, so the route never
+feeds one.
