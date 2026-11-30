@@ -193,7 +193,14 @@ check("BEST draws the crown on the top mob", UI.rows[1].data.name == "Test Wolf"
     and UI.rows[1].rank:GetText() == ns.TrackerUI.CROWN)
 check("a mystery row says kills to go", UI.rows[2].sub:GetText() == L.Format("%d more kills to find out", 1)
     and UI.rows[2].right:GetText() == "???", UI.rows[2].sub:GetText())
-check("no Save Farm on Classic (no saved farms)", not UI.save:IsShown() and not UI.skip:IsShown())
+check("no Save Farm while Saved Farms is off", not UI.save:IsShown() and not UI.skip:IsShown())
+if ns.SavedFarms then
+    ns.db.savedFarms = true
+    UI:Draw()
+    check("Save Farm shows once Saved Farms is ticked", UI.save:IsShown())
+    ns.db.savedFarms = nil
+    UI:Draw()
+end
 ZoneBoard:SetTab("finish")
 UI:Draw()
 

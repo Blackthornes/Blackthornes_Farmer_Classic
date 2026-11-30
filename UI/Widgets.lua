@@ -469,6 +469,43 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
     label:SetPoint("RIGHT", -18, 0)
     dropdown.label = label
 
+    -- An option may carry small columns on its right (`option.columns`,
+    -- each { text, color = { r, g, b }, w }, the first at the far right),
+    -- shown in its menu line and in the box once picked: a level range
+    -- and a drop chance, say.
+    local function ColumnsWidth(option)
+        local width = 0
+        for _, column in ipairs(option and option.columns or {}) do width = width + (column.w or 40) + 6 end
+        return width
+    end
+    local function DrawColumns(holder, labels, option, right, dim)
+        local x = right
+        for index, column in ipairs(option and option.columns or {}) do
+            local text = labels[index]
+            if not text then
+                text = Theme.CreateLabel(holder, "small", "muted")
+                text:SetJustifyH("RIGHT")
+                labels[index] = text
+            end
+            text:ClearAllPoints()
+            text:SetPoint("RIGHT", holder, "RIGHT", -x, 0)
+            text:SetWidth(column.w or 40)
+            text:SetText(column.text or "")
+            local c = column.color
+            if dim then
+                text:SetTextColor(Theme.Unpack("dim"))
+            elseif c then
+                text:SetTextColor(c[1], c[2], c[3], 1)
+            else
+                text:SetTextColor(Theme.Unpack("muted"))
+            end
+            text:Show()
+            x = x + (column.w or 40) + 6
+        end
+        for index = #(option and option.columns or {}) + 1, #labels do labels[index]:Hide() end
+    end
+    dropdown.columnLabels = {}
+
     -- A small solid arrow pointing down, four rows of plain colour (7, 5, 3
     -- and 1 pixels wide), so it needs no texture file.
     local arrow = {}
@@ -513,19 +550,33 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
             if not entry then
                 entry = CreateFrame("Button", nil, menu)
                 entry:SetHeight(MENU_ROW_HEIGHT)
-                -- Drawn in full and faded with SetAlpha: made with a colour
-                -- alpha of 0, no hover ever showed (Tradeskills).
-                entry.highlight = Theme.Fill(entry, "rowHover", nil, "ARTWORK")
-                entry.highlight:SetAlpha(0)
+                if opts.glass then
+                    -- Dark glass, like every list: glass and glassAlt in
+                    -- turn, a line under each, a gold edge under the mouse.
+                    entry.fill = Theme.Fill(entry, "glass", nil, "BACKGROUND")
+                    local rule = entry:CreateTexture(nil, "BORDER")
+                    rule:SetPoint("BOTTOMLEFT")
+                    rule:SetPoint("BOTTOMRIGHT")
+                    rule:SetHeight(1)
+                    rule:SetColorTexture(Theme.Unpack("border", 0.6))
+                    Widgets.RowLight(entry)
+                    entry:SetScript("OnEnter", function(self) Widgets.SetRowLight(self, 1) end)
+                    entry:SetScript("OnLeave", function(self) Widgets.SetRowLight(self, 0) end)
+                else
+                    -- Drawn in full and faded with SetAlpha: made with a colour
+                    -- alpha of 0, no hover ever showed (Tradeskills).
+                    entry.highlight = Theme.Fill(entry, "rowHover", nil, "ARTWORK")
+                    entry.highlight:SetAlpha(0)
+                    local function Light(value) entry.highlight:SetAlpha(value) end
+                    entry:SetScript("OnEnter", function(self) Motion:Blend(self, "hover", 1, 0.08, Light) end)
+                    entry:SetScript("OnLeave", function(self) Motion:Blend(self, "hover", 0, 0.15, Light) end)
+                end
                 entry.label = Theme.CreateLabel(entry, "small", "text")
                 entry.label:SetPoint("LEFT", 8, 0)
                 entry.label:SetPoint("RIGHT", -8, 0)
+                entry.columns = {}
                 entry.mark = Theme.AccentStripe(entry, 2)
                 entry.mark:Hide()
-
-                local function Light(value) entry.highlight:SetAlpha(value) end
-                entry:SetScript("OnEnter", function(self) Motion:Blend(self, "hover", 1, 0.08, Light) end)
-                entry:SetScript("OnLeave", function(self) Motion:Blend(self, "hover", 0, 0.15, Light) end)
                 entries[index] = entry
             end
 
@@ -535,6 +586,15 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
                 entry:SetPoint("TOPLEFT", 1, y)
                 entry:SetPoint("TOPRIGHT", scrolls and -7 or -1, y)
                 entry.label:SetText(option.text)
+                entry.label:SetPoint("RIGHT", -8 - ColumnsWidth(option), 0)
+                DrawColumns(entry, entry.columns, option, 8, false)
+                if rawget(entry, "fill") then
+                    local r, g, b, a = Theme.Unpack(slot % 2 == 0 and "glass" or "glassAlt")
+                    entry.fill:SetColorTexture(r, g, b, a)
+                    if opts.glass and option.value == dropdown.selected then
+                        entry.fill:SetColorTexture(Theme.Unpack("glassActive"))
+                    end
+                end
                 local on = option.value == dropdown.selected
                 entry.label:SetTextColor(Theme.Unpack(on and "accent" or "text"))
                 entry.mark:SetShown(on)
@@ -584,10 +644,26 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
         for _, option in ipairs(self.options) do
             if option.value == value then
                 label:SetText(option.text)
+                label:SetPoint("RIGHT", -18 - ColumnsWidth(option), 0)
+                DrawColumns(self, self.columnLabels, option, 18, rawget(self, "greyed"))
                 return
             end
         end
         label:SetText(opts.placeholder or "")
+        label:SetPoint("RIGHT", -18, 0)
+        DrawColumns(self, self.columnLabels, nil, 18)
+    end
+
+    --- Greyed out: drawn dim in its place, and a click does nothing.
+    function dropdown:SetEnabled(on)
+        self.greyed = not on
+        if self.greyed then menu:Hide() end
+        label:SetTextColor(Theme.Unpack(self.greyed and "dim" or "text"))
+        self:SetValue(self.selected)
+    end
+
+    function dropdown:IsEnabled()
+        return not rawget(self, "greyed")
     end
 
     function dropdown:GetValue()
@@ -619,6 +695,7 @@ function Widgets.CreateDropdown(parent, options, onSelect, opts)
             menu:Hide()
             return
         end
+        if rawget(self, "greyed") then return end
         -- A long menu opens with the choice in view, near its middle.
         menu.first = 1
         for index, option in ipairs(self.options) do
@@ -1701,6 +1778,8 @@ function Widgets.CreateTabStrip(parent, tabs, onSelect, opts)
         -- A tab marked right sits flush with the strip's right end (Settings
         -- is always last there, the owner 2026-10-27).
         button.right = tab.right and true or false
+        button.shownFn = type(tab.shown) == "function" and tab.shown or false
+        button.standing = true
 
         button:SetScript("OnClick", function(self)
             strip:Select(self.key)
@@ -1719,62 +1798,26 @@ function Widgets.CreateTabStrip(parent, tabs, onSelect, opts)
         strip.tabs[index] = button
     end
 
-    -- Tabs given no width are as wide as their names, at the full size when
-    -- all of them fit opts.width and a step smaller when not. When a name
-    -- cannot be measured they share the room equally.
-    local sized, room = {}, opts.width
-    for _, button in ipairs(strip.tabs) do
-        if button.fixedWidth then
-            if room then room = room - button.fixedWidth end
-        else
-            sized[#sized + 1] = button
-        end
+    -- A tab given `shown` (a function) stands only while it answers true;
+    -- strip:Relayout() lays the tabs out again when that changes (Farmer's
+    -- Farms tab, only while Saved Farms is ticked).
+    local function Standing(button)
+        if not button.shownFn then return true end
+        local ok, shown = pcall(button.shownFn)
+        return ok and shown and true or false
     end
 
-    local widths = {}
-    if #sized > 0 then
-        local named = NameWidths(sized, room)
-        if not named then
-            for _, button in ipairs(sized) do
-                button.labelSize = "small"
-                button.label:SetFont(Theme.FONT, Theme.sizes.small, "")
-            end
-            named = NameWidths(sized, room)
-        end
-
-        for index, button in ipairs(sized) do
-            widths[button] = named and named[index]
-                or (room and math.min(96, math.floor(room / #sized)) or 96)
-        end
-    end
-
-    -- Hanging tabs stand a little apart, so each reads as its own tab.
+    local packed = 1
     local gap = hanging and 3 or 0
-    local x = 0
-    for _, button in ipairs(strip.tabs) do
-        local width = button.fixedWidth or widths[button]
-        if hanging then
-            button:SetPoint("TOPLEFT", x, 0)
-            width = math.max(1, width - gap)
-        else
-            button:SetPoint("BOTTOMLEFT", x, 0)
-        end
-        button:SetWidth(width)
-        button.left, button.span = x, width
-        x = x + width + gap
-    end
+    local room = opts.width
 
-    -- Tabs marked right move to the far end of the strip, keeping their
-    -- order, when the strip has room for them. Again when the window it
-    -- hangs from changes width (strip:SetRoom).
-    local packed = math.max(x, 1)
     local function PlaceRight(width)
         local full = packed
         if hanging and type(width) == "number" and width > packed then
             local right = width
             for index = #strip.tabs, 1, -1 do
                 local button = strip.tabs[index]
-                if button.right then
+                if button.right and button.standing then
                     right = right - button.span
                     button.left = right
                     right = right - gap
@@ -1784,13 +1827,80 @@ function Widgets.CreateTabStrip(parent, tabs, onSelect, opts)
         end
         strip:SetWidth(full)
     end
-    PlaceRight(opts.width)
-    for _, button in ipairs(strip.tabs) do
-        if button.right and hanging then
-            button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", button.left, 0)
+
+    local function Layout()
+        -- Tabs given no width are as wide as their names, at the full size
+        -- when all of them fit opts.width and a step smaller when not. When
+        -- a name cannot be measured they share the room equally.
+        local sized, left = {}, opts.width
+        for _, button in ipairs(strip.tabs) do
+            button.standing = Standing(button)
+            button:SetShown(button.standing)
+            if button.standing then
+                if button.fixedWidth then
+                    if left then left = left - button.fixedWidth end
+                else
+                    sized[#sized + 1] = button
+                end
+            end
+        end
+
+        local widths = {}
+        if #sized > 0 then
+            -- Shrunk for a strip that was fuller: back to the full size
+            -- before they are measured again.
+            for _, button in ipairs(sized) do
+                if button.shrunk then
+                    button.shrunk, button.labelSize = nil, "normal"
+                    button.label:SetFont(Theme.FONT, Theme.sizes.normal, "")
+                end
+            end
+            local named = NameWidths(sized, left)
+            if not named then
+                for _, button in ipairs(sized) do
+                    button.labelSize, button.shrunk = "small", true
+                    button.label:SetFont(Theme.FONT, Theme.sizes.small, "")
+                end
+                named = NameWidths(sized, left)
+            end
+
+            for index, button in ipairs(sized) do
+                widths[button] = named and named[index]
+                    or (left and math.min(96, math.floor(left / #sized)) or 96)
+            end
+        end
+
+        -- Hanging tabs stand a little apart, so each reads as its own tab.
+        local x = 0
+        for _, button in ipairs(strip.tabs) do
+            if button.standing then
+                local width = button.fixedWidth or widths[button]
+                button:ClearAllPoints()
+                if hanging then
+                    button:SetPoint("TOPLEFT", x, 0)
+                    width = math.max(1, width - gap)
+                else
+                    button:SetPoint("BOTTOMLEFT", x, 0)
+                end
+                button:SetWidth(width)
+                button.left, button.span = x, width
+                x = x + width + gap
+            end
+        end
+
+        -- Tabs marked right move to the far end of the strip, keeping their
+        -- order, when the strip has room for them. Again when the window it
+        -- hangs from changes width (strip:SetRoom).
+        packed = math.max(x, 1)
+        PlaceRight(room)
+        for _, button in ipairs(strip.tabs) do
+            if button.right and hanging and button.standing then
+                button:ClearAllPoints()
+                button:SetPoint("TOPLEFT", button.left, 0)
+            end
         end
     end
+    Layout()
 
     -- One gold line for the whole strip, gliding to the tab picked, with a
     -- soft glow over it. Both ride on a layer of their own above the tabs:
@@ -1844,8 +1954,28 @@ function Widgets.CreateTabStrip(parent, tabs, onSelect, opts)
 
     --- The strip's room changed (its window grew): the tabs marked right
     --- move to its new right end.
+    --- A tab's `shown` answer changed: lay the tabs out again and keep the
+    --- one picked, else the first.
+    function strip:Relayout()
+        Layout()
+        local picked = self.selected
+        for _, button in ipairs(self.tabs) do
+            if button.key == picked and not button.standing then picked = self.tabs[1] and self.tabs[1].key end
+        end
+        self.selected = false
+        self.lineX, self.lineWidth = false, false
+        if picked then self:Select(picked) end
+    end
+
     function strip:SetRoom(width)
+        room = width
         PlaceRight(width)
+        for _, button in ipairs(self.tabs) do
+            if button.right and hanging and button.standing then
+                button:ClearAllPoints()
+                button:SetPoint("TOPLEFT", button.left, 0)
+            end
+        end
         local picked = self.selected
         self.selected = false
         self.lineX, self.lineWidth = false, false
@@ -1856,6 +1986,7 @@ function Widgets.CreateTabStrip(parent, tabs, onSelect, opts)
         self.selected = key
 
         for _, button in ipairs(self.tabs) do
+          if button.standing then
             local active = button.key == key
             button.selected = active
             Motion:Stop(button, "hover")
@@ -1875,6 +2006,7 @@ function Widgets.CreateTabStrip(parent, tabs, onSelect, opts)
             end
             if active then MarkTab(button) end
             if blizzard then Look.SelectTab(button, active) end
+          end
         end
     end
 

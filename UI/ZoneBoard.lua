@@ -738,8 +738,9 @@ function ZoneBoardUI:Draw()
     local second = onTarget and self.stop or finish and self.skip or self.save
     self.stop:SetShown(onTarget)
     self.skip:SetShown(finish and not onTarget)
-    -- Classic has no saved farms yet, so Save Farm stays out of sight.
-    self.save:SetShown(not finish and ns.SavedFarmsUI ~= nil)
+    -- Save Farm only while Saved Farms is ticked (UI/SavedFarms.lua).
+    self.save:SetShown(not finish and ns.SavedFarmsUI ~= nil
+        and ns.SavedFarms ~= nil and ns.SavedFarms.On())
     second:ClearAllPoints()
     second:SetPoint("LEFT", first, "RIGHT", 6, 0)
     second:SetEnabled(onTarget or picked ~= nil)

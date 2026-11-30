@@ -785,6 +785,101 @@ the clock is kept through a /reload (`Snapshot`/`Restore` in
 rename them. `/farm timer [on|off|start|pause|stop]`. Tested in
 `tools/test_sessiontimer.lua`.
 
+## Saved Farms
+
+A player asked on Discord, the owner said build it from a mockup whose
+words he approved (2026-11-16, `previews/farmer-saved-farms/` in the
+project files). On unless unticked (the owner asked 2026-11-16, first
+shipped off): "Saved Farms:" (`savedFarms`, nil on, false once unticked,
+so a player who unticked it stays off) and "Last Farm on Search:"
+(`lastFarmOnSearch`, nil on, greyed while off)
+under SAVED FARMS on the Goals page (the mockup said Map & Goals; that page
+was split into Map and Goals the same day). `/farm farms [on|off]`,
+`/farm repeat`.
+
+- `Logic/SavedFarms.lua` keeps, account wide (never rename any):
+  `farmList` (at most `MAX` 20: `{ id, name, item, zone, mob, amount, how,
+  page, daily }`, `how` is spot, route, kills or goal, `page` the Grind
+  page a route runs on, from the item's category), `farmRuns[guid]` (the
+  newest `KEEP_RUNS` 10 runs, newest first: `{ id, name, at, seconds, got,
+  copper, itemsCopper, items, kills }`) and `farmToday[guid]` (`{ day,
+  done, added }`, fresh each day). One key per character through
+  `Goals:Owner()`; an unread GUID starts nothing and writes nothing.
+  Removing a farm keeps its runs; ids only go up (`NextID`).
+- Start: `Goals:Set(item, have + amount)` (a run farms the amount more),
+  or `KillGoal:Start(amount, mob)` for a kill farm; spot farms aim the
+  arrow at the saved mob and zone (`Arrow:Aim`), route farms open the
+  Grind tab on their page with Route Mode on and the route walked when the
+  Gather Route is on (`StartRoute`; never turns that setting on); the
+  session timer starts when "Session Timer:" is on and it was Ready. The
+  run is kept in memory only (`SavedFarms.run`).
+- A run ends on its goal done (`Goals.Finished` and `KillGoal.Finished`
+  wrapped, called through first), the timer's Stop (wrapped, the run ends
+  before the timer resets), Stop on the tab, starting another farm,
+  unticking, or `PLAYER_LOGOUT` (a /reload too). Gold is the panel's value
+  since Start (`Value:Session`), never under what the item got is worth.
+  A run under `MIN_SECONDS` with nothing got is not kept. Done today when
+  its goal was reached, its amount got, or a route ran a minute.
+- An Hour (`SavedFarms:AnHour`): every character's runs of the farm, the
+  item repriced at today's `Value:UnitPrice` (`WorthNow`: the rest of the
+  run's gold as it was), once `RATE_SECONDS` are behind it; before that
+  `Pace:ForItem` seconds times the price; a kill farm only from its runs.
+  Cached `CACHE` seconds or until anything moves (`SavedFarms.version`).
+- `UI/SavedFarms.lua`: the Farms tab (between Grind and Stats, in the tab
+  list with `shown`, so `Widgets.CreateTabStrip` lays it out only while
+  ticked; `strip:Relayout()`, `UI:RefreshTabs()` for both strips): LAST
+  FARM with Repeat, TODAY with "N of M done today.", SAVED FARMS with New
+  Farm, RECENT RUNS, each a dark glass `CreateRowList` with sortable
+  columns (`COLUMNS`, `Sort`); right-click a farm for Start, Edit, Add to
+  Today, Remove. A running farm's Start reads Stop. Drawn only while the
+  tab shows. The Save Farm box (`OpenBox`, `farmer.savefarm` window spot)
+  fills from a Search item (Save Farm beside Goal, `UI.SAVE_FARM_WIDTH`),
+  from Your Run (Save This Farm, only when the run was no saved farm, via
+  a wrap of `RecapUI.Show`) or from Route Mode (Save Farm in the route's
+  foot). The Last Farm strip sits under the Search chips and moves the
+  results panel down `STRIP` while it shows (`PlaceSearchStrip`).
+- Kill farms show gold only, never a kill reward or milestone.
+- The box's Item: searches (fixed 2026-11-16 after the owner's screenshot:
+  it only took an exact name and Where: stayed "--"). Typing lists up to
+  `SUGGEST` (6) name matches under it, ranked by `Search:Run`
+  (`SavedFarmsUI.Suggestions`, dark glass rows); a click or Enter
+  (`PickItem`, `PickTop`) fills Item: (and Name: while empty) and Zone:
+  lists that item's zones, your own spots too (through
+  `Search:WithYourSpots`). Zone: keeps the data's zone name, not the shown one.
+- Zone: and Mob: (the owner said build it from a mockup, 2026-11-16,
+  `previews/farmer-save-farm-zone-mob/`): Where: became two picks.
+  Zone: (`SavedFarmsUI.ZoneOptions`) lists every zone the item drops in,
+  each with its best mob's chance and the zone's level range, best chance
+  first, zones with none last, lowest level first ("--"); colours as the
+  Search tab (`UI.DropColor`, `UI.DifficultyColor`). Mob: (`MobOptions`)
+  starts on Any Mob, then that zone's mobs (kind mob or skinning) best
+  first; greyed (`dropdown:SetEnabled`) for a zone with no mob and for
+  Route Mode, and then no mob is saved. From Search the box opens on the
+  best spot's zone with Any Mob. The save is unchanged: `zone` and `mob`;
+  an old farm's zone or mob the data no longer lists is added so it opens
+  as saved. Start with a zone and no mob calls `Arrow:AimZone(item,
+  zone)`: `Arrow.pinnedZone` (session only, cleared by `Follow` and
+  `Grind`) keeps the dial's places to that zone while it has any (own
+  spots by map, `Arrow:InZone`), nearest first, so moving on stays there.
+  `Widgets.CreateDropdown` took `opts.glass` (dark glass menu lines) and
+  `option.columns` (small right columns in the line and the box).
+  Tested in `tools/test_savedfarms.lua` and `tools/test_arrow.lua`.
+- Start with a mob (the owner's report, 2026-11-16: the goal line and the
+  way there named Farmer's own best place instead): `Arrow:Aim(item, spot,
+  keepZone)` with `keepZone` sets `pinnedZone` too, so the places after the
+  mob stay in its zone. `Arrow:Targets` finds the pinned place before the
+  list is cut to `MAX_TARGETS` (a place on another continent was cut, so
+  the pin did nothing), matches zones through `Spots.ZoneOf`, and points at
+  the zone for a mob with no place known. The goal card's grey line
+  (`SpotText` in `UI/Goals.lua`) names the pinned mob, or the best place in
+  `pinnedZone`, while the arrow follows that goal, so it agrees with the
+  dial and the way there. Pins are session only; a run ends at logout.
+- Route Mode shows in the How: list only while `ns.GatherRoute` is loaded
+  (`SavedFarmsUI.Hows`, `DefaultHow`); without it a herb, ore or leather
+  farm starts as Farm This Spot. The run graph is left out. Brought to
+  Classic 2026-11-30.
+- Tested in `tools/test_savedfarms.lua`. Not yet seen in game.
+
 ## The panel kept between sessions
 
 The owner asked (2026-10-11) for the kills and loot panel to stop starting
@@ -1959,7 +2054,7 @@ zone [on|off|reset]`. Saved, account wide, never rename them: `zoneBoard`,
 `zoneBoardSeeThrough`, and `windowSpots["farmer.zoneboard"]`. The kill heat
 eye came with it: the heat map can track several mobs at once
 (`heatMobs`, `[name] = true`, never rename it; `Media/Frame/Eye.tga` from
-`tools/make_eye_art.py`). No Save Farm on Classic. Tested in
+`tools/make_eye_art.py`). Save Farm shows only while Saved Farms is ticked. Tested in
 `tools/test_zoneboard.lua`, `test_zoneboardheat.lua` and
 `test_zoneboardhide.lua`. Not yet seen in game.
 
