@@ -676,6 +676,92 @@ level, spots, `GrindGather.paceVersion` (moved by `NoteGather` and
 out, and guild data never reaches it. Tested in
 `tools/test_gathertocap.lua`. Not yet seen in game.
 
+## Gather Route
+
+The owner said build it (2026-11-15, from a mockup whose words he
+approved): plans a short loop through the player's own herb, ore and
+skin spots (`gathering.spots`, only kinds for skills the character knows,
+`GatherRoute.Kinds`) in the zone they stand in, once
+`GatherRoute.MIN_SPOTS` (5) are known. Spots that should be up
+(`Respawn:BackAt`) come first, the rest last; the loop is nearest first,
+then untangled (`GatherRoute.Order`). The arrow leads stop to stop
+(Start Route, Skip Stop, Redo Route; `Arrow:Grind`). With "Current Zone
+Only:" unticked it takes the zone worth most an hour (`ZoneHour`), else it
+names it. A stop you reach or gather rests until its grow-back time, else `GatherRoute.COOLDOWN` (`GatherRoute.cooldown`, by place, session only), and the arrow moves to the next (`GatherRoute.PickNext`: the stop that is up and nearest you, a resting one never). "Draw on Maps:" lays a gold line on the world map and minimap
+(`UI/RouteMap.lua`: the loop closed, legs into spots still growing back as
+grey dashes, the minimap clipped, a dot only where something is up (`RouteMap.ShowsDot`) and looking a few stops ahead), never in
+a fight and redrawn only when the plan's key moves. `Logic/GatherRoute.lua`,
+`UI/GatherRoute.lua`, `UI/RouteMap.lua`. Settings, Map & goals, GATHER
+ROUTE, and `/farm route [on|off]`. Saved, account wide, never rename them:
+`gatherRoute` (nil off, true on), `gatherRouteZoneOnly` and
+`gatherRouteDraw` (nil on, false off), `gatherRouteKinds` (herbs and ore
+on unless false, skins only when true; dropped when empty). Own data only,
+never shipped or guild data; nothing shared or announced. Tested in
+`tools/test_gatherroute.lua`. Not yet seen in game.
+
+Route Mode (the owner said build it from a mockup whose words he
+approved, 2026-11-15, in place of the Route chip, which is gone with
+`Grinding.OffersRoute`): a "Route Mode:" tick at the end of the Grind
+tab's chip row, on the Herbs, Ore and Leather pages only, shown only
+while "Gather Route:" is ticked (`GrindingUI.OffersRouteMode`). Ticked,
+that page's list swaps to the route view (`GrindingUI.Layout` gives
+"route"), for that page's kind only (`GatherRoute.PAGES`, `SetPage`,
+`GatherRoute.page`, which `Kinds` and the map lines follow); unticked,
+the list comes back. Kept per page, account wide, in
+`grindRouteMode[gives] = true` (off unless ticked; never rename it). An
+old saved `grindGives` of "route" reads as the default. Leather's stops
+are where you skinned (`skinSpots`, account wide, never rename it;
+`GatherRoute:NoteSkin` from `GrindGather:NoteSkin`; a spot within
+`SKIN_JOIN` yards of one for the same mob joins it, at most
+`MAX_SKIN_SPOTS`). Turning Gather Route off stops the run and clears the
+page. Tested in `tools/test_gatherroute.lua`. Not yet seen in game.
+
+The Route Window, Leveling Mode and the train line (a player asked, the
+owner said build it from a mockup whose words he approved, 2026-11-15):
+`UI/RouteWindow.lua` floats on screen only while Route Mode is on and a
+route runs (`RouteWindow:Wanted`), off unless ticked ("Route Window:"
+under GATHER ROUTE on the Map & goals page, `routeWindow`). It lists the
+next `ROWS` (4) stops (`RouteWindow.Stops`, the next one first and
+`glassActive`, wrapping round the loop): icon, name in its skill colour
+(`GatherRoute.TierColor`), yards and "Go here next", "Should be up" (green),
+"Back in N min" or "No skill here" (`GatherRoute.Status`). Under them
+"Leveling Mode:", Skip Stop and Stop, the foot line (`GatherRoute.FootText`:
+"Stop 3 of 14. One loop: about 6 min.", with Leveling Mode "Herbalism 72 /
+75. Stop 1 of 14.") and the train box. Title "ROUTE <zone>", folded "ROUTE
+<next stop>, 40 yd" (`RouteWindow.Title`). Fold gem, close gem (put away
+until the next route, `RouteWindow.closed`), size grip
+(`routeWindowScale`), spot kept as `windowSpots["farmer.routewindow"]`,
+"Route Window Place:" Set Default and `/farm routewindow [on|off|reset]`.
+Transparent is "Route Window:" under TRANSPARENT on the General page
+(`routeWindowSeeThrough`, `UI/SeeThrough.lua`'s "route"). Redrawn only when
+its key moves (`RouteWindow.Key`), never in a fight (`waiting`, then
+`PLAYER_REGEN_ENABLED`). Leveling Mode, kept per page in
+`grindRouteLeveling[gives] = true` (off unless ticked), puts the spots that
+still give skill first (`GatherRoute.Tier`, `ByTier`, `BestTier`; orange,
+yellow, green, then grey). The train line (`GatherRoute.TrainText`, from
+5 under the cap: "Train Journeyman Herbalism to keep going. Your skill stops
+at 75.", at the cap "You've hit 75. Train ... at a trainer to get more
+skill.") shows in the window and under the Grind route list. All account
+wide, never rename them. Tested in `tools/test_routewindow.lua`. Not yet
+seen in game.
+
+Moving on from a distance (the owner asked, 2026-11-19, then 2026-11-26):
+you shouldn't have to stand on a node for the route to move on, since the
+minimap shows whether it is up from well away. The stop the arrow points
+at (`run.aimed`) counts as reached within `GatherRoute.REACH` (90 yards),
+once you were farther than that from it since it was aimed
+(`run.cameFrom`, `GatherRoute.Reach`), so a stop that comes next while you
+already stand near it still needs `ARRIVED` (12). Other stops keep
+`ARRIVED`. Picking a node of the same kind within `REACH` of the aimed
+stop moves it on too (`PickedNear`). `Look` re-aims the arrow when
+`Plan().nextStop` is not `run.aimed`. Tested in
+`tools/test_gatherroute.lua`.
+
+On Classic, Gather Route and the Route Window stay off unless ticked:
+Forever's `1718746`, which turned them on for everyone, was not taken.
+Classic has no Farm HUD, so only the route part of Forever's `75995f5`
+came over.
+
 ## The session timer
 
 A player asked, the owner said build it from a mockup (2026-11-15), off

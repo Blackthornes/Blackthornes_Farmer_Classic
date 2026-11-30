@@ -304,6 +304,8 @@ function Grinding:Gives()
     -- Skinning left out (DB:ShowsSkinning) lets a picked Leather go too,
     -- unless you know Skinning.
     if gives == "skinning" and not Grinding.OffersLeather() then return nil end
+    -- An old "route" (the Route chip, now Route Mode on each page) is
+    -- not in GIVES, so it reads as any mob.
     for _, entry in ipairs(Grinding.GIVES) do
         if entry.key == gives then return gives end
     end

@@ -753,6 +753,7 @@ function SettingsUI:BuildWindowsPage()
     controls.recapSeeThrough = SeeThroughRow(pages, "general", 2, "recap", L["Run Recap:"], nil)
     controls.xpBarSeeThrough = SeeThroughRow(pages, "general", 2, "xpbar", L["XP Bar:"], nil)
     controls.lootFeedSeeThrough = SeeThroughRow(pages, "general", 2, "lootfeed", L["Loot Feed:"], nil)
+    controls.routeWindowSeeThrough = SeeThroughRow(pages, "general", 2, "route", L["Route Window:"], nil)
 
 
     pages:Section("general", 2, L["FARMER UI"])
@@ -1605,6 +1606,46 @@ function SettingsUI:BuildMapPage()
     })
     ns.SettingsPages.FitStepper(controls.heatLevel, heatNames)
     controls.heatLevel:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- Gather Route: a loop over your own herb and ore spots on the Grind
+    -- tab, the arrow from stop to stop and a line on the maps (the owner
+    -- said build it from a mockup, 2026-11-15). Off unless ticked.
+    pages:Section("map", 2, L["GATHER ROUTE"])
+
+    local gatherRouteRow = pages:Row("map", 2, L["Gather Route:"],
+        L["Adds Route Mode to the Grind tab's Herbs, Ore and Leather pages. It plans a loop through the spots you gathered and the arrow leads you round."])
+    controls.gatherRoute = Widgets.CreateCheckbox(gatherRouteRow, L["On"], function(checked)
+        if ns.GatherRoute then ns.GatherRoute:SetOn(checked) end
+        SettingsUI:Refresh()
+    end, false)
+    controls.gatherRoute:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local routeZoneRow = pages:Row("map", 2, L["Current Zone Only:"],
+        L["Keeps the route in the zone you are in. Unticked, it shows the best zone for you too."])
+    controls.gatherRouteZoneOnly = Widgets.CreateCheckbox(routeZoneRow, L["On"], function(checked)
+        if ns.GatherRoute then ns.GatherRoute:SetZoneOnly(checked) end
+    end, true)
+    controls.gatherRouteZoneOnly:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local routeDrawRow = pages:Row("map", 2, L["Draw on Maps:"],
+        L["Draws the route on the world map and the minimap. Gold is up, grey dashes are still growing back."])
+    controls.gatherRouteDraw = Widgets.CreateCheckbox(routeDrawRow, L["On"], function(checked)
+        if ns.GatherRoute then ns.GatherRoute:SetDraw(checked) end
+    end, true)
+    controls.gatherRouteDraw:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- The small route window (UI/RouteWindow.lua, the owner said build it
+    -- from a mockup, 2026-11-15). Off unless ticked.
+    local routeWindowRow = pages:Row("map", 2, L["Route Window:"],
+        L["Shows while a route is running. Tick Route Mode on the Herbs, Ore or Leather page and press Start Route."])
+    controls.routeWindow = Widgets.CreateCheckbox(routeWindowRow, L["On"], function(checked)
+        if ns.RouteWindow then ns.RouteWindow:SetOn(checked) end
+    end, false)
+    controls.routeWindow:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local _, routeWindowReset = CommandRow(pages, "map", 2, L["Route Window Place:"], nil,
+        L["Set Default"], "routewindow reset")
+    controls.routeWindowReset = routeWindowReset
 end
 
 --- Sharing: kills, drop rates and gathering with your other account.
@@ -1806,6 +1847,18 @@ function SettingsUI:Refresh()
     controls.heatWorld:SetChecked(db.heatWorld == true)
     controls.heatMinimap:SetChecked(db.heatMinimap == true)
     controls.heatLevel:SetValue(ns.Heat:Level(), true)
+    if controls.gatherRoute and ns.GatherRoute then
+        local routeOn = ns.GatherRoute.IsOn()
+        controls.gatherRoute:SetChecked(routeOn)
+        controls.gatherRouteZoneOnly:SetChecked(ns.GatherRoute.ZoneOnly())
+        controls.gatherRouteDraw:SetChecked(ns.GatherRoute.DrawsOnMaps())
+        controls.gatherRouteZoneOnly:SetDisabled(not routeOn)
+        controls.gatherRouteDraw:SetDisabled(not routeOn)
+        if controls.routeWindow and ns.RouteWindow then
+            controls.routeWindow:SetChecked(ns.RouteWindow.IsOn())
+            controls.routeWindow:SetDisabled(not routeOn)
+        end
+    end
     controls.nodeSparkle:SetChecked(db.nodeSparkle ~= false)
     controls.sparkleStyle:SetValue(ns.NodeSparkle:Style() == "sparkles" and 1 or 2, true)
     for index, look in ipairs(ns.NodeSparkle.POINTER_LOOKS) do
@@ -1905,6 +1958,7 @@ function SettingsUI:Refresh()
     controls.recapSeeThrough:SetValue(ns.SeeThrough:Level("recap"), true)
     controls.xpBarSeeThrough:SetValue(ns.SeeThrough:Level("xpbar"), true)
     controls.lootFeedSeeThrough:SetValue(ns.SeeThrough:Level("lootfeed"), true)
+    controls.routeWindowSeeThrough:SetValue(ns.SeeThrough:Level("route"), true)
     controls.report:SetChecked(db.trackerReport == true)
     controls.celebrate:SetChecked(db.trackerCelebrate ~= false)
 
