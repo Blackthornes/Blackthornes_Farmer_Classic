@@ -1,7 +1,7 @@
 local _, ns = ...
 local L = ns.L
 
--- Gather Route (Trent said build it, 2026-11-15, from a mockup whose words he
+-- Gather Route (the owner said build it, 2026-11-15, from a mockup whose words he
 -- approved): the Grind tab's Route view joins the herb and ore spots you
 -- gathered yourself into one short loop, spots that should be back first,
 -- and the arrow walks you round it. Only your own spots (Gathering:Spots),
@@ -1026,7 +1026,7 @@ function GatherRoute:Look()
     end
     -- The plan picks the next stop again as you move, so it can move on
     -- before the aimed stop is reached. The Route list and the minimap show
-    -- the plan's pick; the arrow follows it too (Trent, 2026-11-26).
+    -- the plan's pick; the arrow follows it too (2026-11-26).
     local plan = self:Plan()
     local stop = plan and plan.nextStop
     if stop and stop.spot ~= run.aimed then

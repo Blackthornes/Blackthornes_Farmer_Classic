@@ -289,7 +289,7 @@ do
         GatherRoute.cache = nil
         GatherRoute:Look()
         check("100 yards off, the stop still waits", not GatherRoute.run.visited[aimed])
-        -- Trent's screenshot (2026-11-26): the plan picked a new next stop as
+        -- The owner's screenshot (2026-11-26): the plan picked a new next stop as
         -- he rode (the Route list and minimap showed it) while the arrow kept
         -- the old one. The arrow follows the plan's pick.
         local plan = GatherRoute:Plan()
