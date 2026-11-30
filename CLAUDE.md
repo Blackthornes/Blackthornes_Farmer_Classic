@@ -745,6 +745,23 @@ skill.") shows in the window and under the Grind route list. All account
 wide, never rename them. Tested in `tools/test_routewindow.lua`. Not yet
 seen in game.
 
+Moving on from a distance (the owner asked, 2026-11-19, then 2026-11-26):
+you shouldn't have to stand on a node for the route to move on, since the
+minimap shows whether it is up from well away. The stop the arrow points
+at (`run.aimed`) counts as reached within `GatherRoute.REACH` (90 yards),
+once you were farther than that from it since it was aimed
+(`run.cameFrom`, `GatherRoute.Reach`), so a stop that comes next while you
+already stand near it still needs `ARRIVED` (12). Other stops keep
+`ARRIVED`. Picking a node of the same kind within `REACH` of the aimed
+stop moves it on too (`PickedNear`). `Look` re-aims the arrow when
+`Plan().nextStop` is not `run.aimed`. Tested in
+`tools/test_gatherroute.lua`.
+
+On Classic, Gather Route and the Route Window stay off unless ticked:
+Forever's `1718746`, which turned them on for everyone, was not taken.
+Classic has no Farm HUD, so only the route part of Forever's `75995f5`
+came over.
+
 ## The session timer
 
 A player asked, the owner said build it from a mockup (2026-11-15), off

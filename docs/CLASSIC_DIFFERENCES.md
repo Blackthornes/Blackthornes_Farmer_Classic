@@ -287,3 +287,10 @@ used only once the character knows it, so they need no change.
   the name's line there.
 - TSM Price Source and TSM BoE Price Source: Tradeskills Classic does not
   have the same boxes yet.
+
+## Gather Route off by default
+
+Forever turned Gather Route and the Route Window on for every player
+(`1718746`). Classic keeps both off unless ticked (`gatherRoute`,
+`routeWindow` nil reads off). Classic has no Farm HUD, so the route never
+feeds one.
