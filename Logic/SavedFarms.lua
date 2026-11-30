@@ -45,7 +45,7 @@ SavedFarms.PAGES = { Herbalism = "herbs", Mining = "ore", Leatherworking = "skin
 SavedFarms.version = 0
 
 -- The run under way, in memory only: { id, guid, started, clock, have,
--- kills, copper, timer }. A /reload or logging out ends it.
+-- kills, copper, banked, timer }. A /reload or logging out ends it.
 SavedFarms.run = nil
 
 local function Now()
@@ -437,8 +437,9 @@ function SavedFarms.When(at, now)
     local days = 0
     local today, that = Day(now), Day(at)
     if today ~= that then
-        days = math.max(1, math.floor((now - at) / 86400 + 0.5))
-        if days == 0 then days = 1 end
+        -- Calendar days, not hours gone by: a run yesterday morning seen
+        -- tonight was yesterday, not two days ago.
+        days = math.max(1, math.floor((Util.Noon(now) - Util.Noon(at)) / 86400 + 0.5))
     end
     if days == 0 then return L["Today"] end
     if days == 1 then return L["Yesterday"] end
@@ -594,7 +595,7 @@ function SavedFarms:End(why, reached)
 
     local unit = farm and not kills and UnitPrice(farm.item)
     local itemsCopper = unit and unit * got or 0
-    local copper = SessionCopper() - (active.copper or 0)
+    local copper = (active.banked or 0) + SessionCopper() - (active.copper or 0)
     if copper < itemsCopper then copper = itemsCopper end
 
     -- The run is kept only on the character it started on.
@@ -620,6 +621,15 @@ function SavedFarms:End(why, reached)
     end
     Changed()
     return run
+end
+
+--- Clear panel is about to empty the counts (Session:Clear): what the run
+--- gathered so far is set aside, and it counts on from an empty panel.
+function SavedFarms:PanelClearing()
+    local active = self.run
+    if not active then return end
+    active.banked = (active.banked or 0) + math.max(0, SessionCopper() - (active.copper or 0))
+    active.copper = 0
 end
 
 --------------------------------------------------------------------------------
