@@ -753,6 +753,7 @@ function SettingsUI:BuildWindowsPage()
     controls.recapSeeThrough = SeeThroughRow(pages, "general", 2, "recap", L["Run Recap:"], nil)
     controls.xpBarSeeThrough = SeeThroughRow(pages, "general", 2, "xpbar", L["XP Bar:"], nil)
     controls.lootFeedSeeThrough = SeeThroughRow(pages, "general", 2, "lootfeed", L["Loot Feed:"], nil)
+    controls.zoneBoardSeeThrough = SeeThroughRow(pages, "general", 2, "zoneboard", L["Zone Board:"], nil)
 
 
     pages:Section("general", 2, L["FARMER UI"])
@@ -1585,6 +1586,33 @@ function SettingsUI:BuildMapPage()
     })
     ns.SettingsPages.FitStepper(controls.heatLevel, heatNames)
     controls.heatLevel:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- The Zone Board (Logic/ZoneBoard.lua; the owner said build it from a
+    -- mockup, 2026-11-18, brought from Forever 2026-11-30). Off unless
+    -- ticked; the Zone Done banner is on unless unticked.
+    pages:Section("map", 2, L["ZONE BOARD"])
+    local zoneBoardRow = pages:Row("map", 2, L["Zone Board:"], nil)
+    controls.zoneBoard = Widgets.CreateCheckbox(zoneBoardRow, L["On"], function(checked)
+        if ns.ZoneBoard then ns.ZoneBoard:SetOn(checked) end
+        SettingsUI:Refresh()
+    end, false)
+    controls.zoneBoard:SetPoint("TOPLEFT", CONTROL_X, -2)
+    controls.zoneBoardShow = CommandButton(zoneBoardRow, L["Show"], "zone", 64, CONTROL_X + 70)
+    controls.zoneBoardReset = CommandButton(zoneBoardRow, L["Reset"], "zone reset", 64, CONTROL_X + 140)
+
+    local zoneDoneRow = pages:Row("map", 2, L["Zone Done Banner:"], nil)
+    controls.zoneBoardBanner = Widgets.CreateCheckbox(zoneDoneRow, L["On"], function(checked)
+        if ns.ZoneBoard then ns.ZoneBoard:SetBanner(checked) end
+    end, true)
+    controls.zoneBoardBanner:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local leftOutRow = pages:Row("map", 2, L["Left Out:"], nil)
+    local leftOut = Theme.CreateLabel(leftOutRow, "small", "muted")
+    leftOut:SetPoint("TOPLEFT", CONTROL_X, -4)
+    leftOut:SetWidth(COLUMN_WIDTH - CONTROL_X)
+    if leftOut.SetWordWrap then leftOut:SetWordWrap(true) end
+    leftOut:SetText(L["Rare mobs, bosses, town guards, critters"])
+    controls.zoneBoardLeftOut = leftOut
 end
 
 --- Sharing: kills, drop rates and gathering with your other account.
@@ -1786,6 +1814,15 @@ function SettingsUI:Refresh()
     controls.heatWorld:SetChecked(db.heatWorld == true)
     controls.heatMinimap:SetChecked(db.heatMinimap == true)
     controls.heatLevel:SetValue(ns.Heat:Level(), true)
+    if controls.zoneBoard and ns.ZoneBoard then
+        local zoneOn = ns.ZoneBoard.IsOn()
+        controls.zoneBoard:SetChecked(zoneOn)
+        controls.zoneBoardBanner:SetChecked(ns.ZoneBoard.BannerOn())
+        controls.zoneBoardBanner:SetDisabled(not zoneOn)
+        if controls.zoneBoardShow and controls.zoneBoardShow.SetEnabled then
+            controls.zoneBoardShow:SetEnabled(zoneOn)
+        end
+    end
     controls.nodeSparkle:SetChecked(db.nodeSparkle ~= false)
     controls.sparkleStyle:SetValue(ns.NodeSparkle:Style() == "sparkles" and 1 or 2, true)
     for index, look in ipairs(ns.NodeSparkle.POINTER_LOOKS) do
@@ -1882,6 +1919,7 @@ function SettingsUI:Refresh()
     controls.recapSeeThrough:SetValue(ns.SeeThrough:Level("recap"), true)
     controls.xpBarSeeThrough:SetValue(ns.SeeThrough:Level("xpbar"), true)
     controls.lootFeedSeeThrough:SetValue(ns.SeeThrough:Level("lootfeed"), true)
+    controls.zoneBoardSeeThrough:SetValue(ns.SeeThrough:Level("zoneboard"), true)
     controls.report:SetChecked(db.trackerReport == true)
     controls.celebrate:SetChecked(db.trackerCelebrate ~= false)
 

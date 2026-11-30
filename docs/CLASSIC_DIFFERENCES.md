@@ -287,3 +287,8 @@ used only once the character knows it, so they need no change.
   the name's line there.
 - TSM Price Source and TSM BoE Price Source: Tradeskills Classic does not
   have the same boxes yet.
+- The Zone Board: off unless ticked ("Zone Board:" under ZONE BOARD on the
+  Map & goals page, `zoneBoard` saved true only when ticked), where Forever
+  turned it on for everyone. Save Farm is hidden, since Classic has no
+  saved farms, and the board has no round fold button (`FoldWindow:Opener`
+  is not in Classic's fold file).

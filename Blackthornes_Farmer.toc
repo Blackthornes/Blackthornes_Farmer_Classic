@@ -80,6 +80,7 @@ Logic\Transfer.lua
 Logic\GuildShare.lua
 Logic\Contribute.lua
 Logic\CSV.lua
+Logic\ZoneBoard.lua
 
 UI\Theme.lua
 UI\ItemLook.lua
@@ -115,6 +116,8 @@ UI\Recap.lua
 UI\KillGoal.lua
 UI\Grinding.lua
 UI\GatherToCap.lua
+UI\ZoneBoard.lua
+UI\ZoneBoardFX.lua
 UI\Stats.lua
 UI\MapMarkers.lua
 UI\Heat.lua

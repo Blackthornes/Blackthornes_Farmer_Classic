@@ -115,6 +115,12 @@ Copied over since, one at a time:
 - `974998c` the world map gem that hides every Farmer mark, and camps only
   while the Grind tab is open (2026-11-15, as it is, after the owner saw a
   mockup; "Map Button:" on the Map & goals page).
+- `0108fde`, `f0fb888`, `cd8fa75`, `d6ae3ea`, `3d94d92`, `ddd86c1` and
+  `2a52160` the Zone Board (2026-11-30, from the 2026-11-21 idea check),
+  with the Heat eye that tracks several mobs at once. Left out: ZoneHunt's
+  hunt window (`2a52160` put the hunt in the board), `1718746` on by
+  default, `79c9c4c` the round fold, and Save Farm (Classic has no saved
+  farms). See "The Zone Board" in `docs/CLASSIC_DIFFERENCES.md`.
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.

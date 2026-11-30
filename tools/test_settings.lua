@@ -234,6 +234,7 @@ local buttons = {
     topFarmTry = "topfarm test",
     lootFeedMove = "lootfeed move",
     lootFeedReset = "lootfeed reset",
+    zoneBoardShow = "zone", zoneBoardReset = "zone reset",
     xpBarReset = "xpbar reset",
     statsTab = "charts",
     killGoal = "killgoal", killGoalSummary = "killgoal summary",
