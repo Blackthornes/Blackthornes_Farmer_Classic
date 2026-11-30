@@ -25,6 +25,7 @@ ns.RankUpUI:Build()
 ns.RecapUI:Build()
 ns.XPBarUI:Build()
 ns.LootFeed:Build()
+ns.ZoneBoardUI:Build()
 ns.RouteWindow:Build()
 
 local function Near(a, b) return type(a) == "number" and math.abs(a - b) < 0.001 end
@@ -61,10 +62,10 @@ end
 -- Each key is its own.
 local keys = {}
 for _, id in ipairs(SeeThrough.ORDER) do keys[SeeThrough.PANELS[id].key] = true end
-suite.check("seven keys of their own", (function()
+suite.check("eight keys of their own", (function()
     local n = 0
     for _ in pairs(keys) do n = n + 1 end
-    return n == 7 and not keys.trackerSeeThrough
+    return n == 8 and not keys.trackerSeeThrough
 end)())
 
 for _, id in ipairs(SeeThrough.ORDER) do
@@ -155,7 +156,8 @@ ns.SettingsUI:Show()
 local controls = ns.SettingsUI.controls
 for control, id in pairs({ goalsSeeThrough = "goals", goalSpotsSeeThrough = "places",
     rankUpSeeThrough = "rankup", recapSeeThrough = "recap", xpBarSeeThrough = "xpbar",
-    lootFeedSeeThrough = "lootfeed" }) do
+    lootFeedSeeThrough = "lootfeed",
+    zoneBoardSeeThrough = "zoneboard" }) do
     suite.check(control .. " is on the page", controls[control] ~= nil, control)
     if controls[control] then
         controls[control]:SetValue(3)
@@ -185,7 +187,7 @@ suite.check("off puts the bar back", Near(xp.fill._alpha, 1) and Near(xp.rested.
 
 -- All six sit together on the UI page (the owner, 2026-10-17).
 for _, control in ipairs({ "seeThrough", "goalsSeeThrough", "goalSpotsSeeThrough",
-    "rankUpSeeThrough", "recapSeeThrough", "xpBarSeeThrough", "lootFeedSeeThrough" }) do
+    "rankUpSeeThrough", "recapSeeThrough", "xpBarSeeThrough", "lootFeedSeeThrough", "zoneBoardSeeThrough", "routeWindowSeeThrough" }) do
     local found
     for _, entry in ipairs(ns.SettingsUI.pages.searchables or {}) do
         if entry.frame == controls[control]._parent then found = entry.page end
@@ -205,5 +207,28 @@ suite.check("Some turns it on again", ns.db.trackerSeeThrough == true
     and ns.db.trackerSeeThroughLevel == 1)
 controls.seeThrough:SetValue(0)
 ns.SettingsUI:Hide()
+
+-- The Zone Board (the owner asked 2026-11-18): the window's glass and
+-- every row thin out and the gold edge stays. The hunt lives in the board
+-- now, so there is no hunt panel to clear.
+do
+    local board = ns.ZoneBoardUI
+    local rowGlass, edgeGlass = false, false
+    for _, part in ipairs(SeeThrough.states.zoneboard.parts) do
+        if part.texture == board.rows[1].stripe then rowGlass = true end
+        if part.texture == board.rows[1].edge then edgeGlass = true end
+    end
+    suite.check("a Zone Board row is glass", rowGlass)
+    suite.check("its gold edge is left alone", not edgeGlass)
+    Track("zoneboard")
+    ns.HandleSlash("transparent zoneboard most")
+    Settle()
+    suite.check("/farm transparent zoneboard most", ns.db.zoneBoardSeeThrough == 3
+        and AllAt("zoneboard", SeeThrough.LEVELS[3]))
+    ns.HandleSlash("transparent zoneboard off")
+    Settle()
+    suite.check("off puts the Zone Board back", ns.db.zoneBoardSeeThrough == 0 and AllAt("zoneboard", 1))
+    suite.check("no hunt panel any more", SeeThrough.PANELS.hunt == nil)
+end
 
 suite.done()

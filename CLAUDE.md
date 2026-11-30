@@ -2029,6 +2029,35 @@ wide, never rename them. `/farm lootbeacon [on|off|color <name>|height
 <n>|width <n>]`; `/farm sparkle check` has a loot beacon line. Tested in
 `tools/test_lootbeacon.lua`. Not yet seen in game.
 
+## The Zone Board
+
+From Forever (the owner said build it from a mockup, 2026-11-18; brought to
+Classic 2026-11-30 from the 2026-11-21 idea check): one small window for the
+zone you stand in. FINISH lists every mob here with your own kills on its
+line until each reaches 20 and its drop list opens (rares, bosses, town
+guards, critters and dungeon mobs left out; Skip puts one away for the
+zone, Show Again brings it back). BEST ranks the mobs you unlocked by
+Rankings' worth a kill, the rest "N more kills to find out", never a rate
+or a guess. Take Me There starts a hunt: the arrow points at the camp
+(`Arrow:Grind`), the board shows Next Mob and Stop, and the 20th kill moves
+on. Finishing a zone and a new best mob each get a moment
+(`UI/ZoneBoardFX.lua`, `Media/Sounds/zone-done.ogg` from
+`tools/make_sounds.py`), Effects respected, muted with Mute All Sounds.
+`Logic/ZoneBoard.lua`, `UI/ZoneBoard.lua`; own kills only, guild and
+shipped data never rank a mob. Off unless ticked: "Zone Board:" under ZONE
+BOARD on the Map & goals page (Show and Reset beside it), "Zone Done
+Banner:", "Zone Board:" under TRANSPARENT (`zoneBoardSeeThrough`), the
+Kills & Loot toolbar button, Shift-click on the minimap button and `/farm
+zone [on|off|reset]`. Saved, account wide, never rename them: `zoneBoard`,
+`zoneBoardBanner`, `zoneBoardNear`, `zoneBoardShowDone`, `zoneBoardTab`,
+`zoneBoardSkips`, `zoneBoardLeftOut`, `zoneBoardDone`, `zoneBoardScale`,
+`zoneBoardSeeThrough`, and `windowSpots["farmer.zoneboard"]`. The kill heat
+eye came with it: the heat map can track several mobs at once
+(`heatMobs`, `[name] = true`, never rename it; `Media/Frame/Eye.tga` from
+`tools/make_eye_art.py`). Save Farm shows only while Saved Farms is ticked. Tested in
+`tools/test_zoneboard.lua`, `test_zoneboardheat.lua` and
+`test_zoneboardhide.lua`. Not yet seen in game.
+
 ## The map gem
 
 A player found the Grind tab's swords left on the world map all session,

@@ -115,6 +115,12 @@ Copied over since, one at a time:
 - `974998c` the world map gem that hides every Farmer mark, and camps only
   while the Grind tab is open (2026-11-15, as it is, after the owner saw a
   mockup; "Map Button:" on the Map & goals page).
+- `0108fde`, `f0fb888`, `cd8fa75`, `d6ae3ea`, `3d94d92`, `ddd86c1` and
+  `2a52160` the Zone Board (2026-11-30, from the 2026-11-21 idea check),
+  with the Heat eye that tracks several mobs at once. Left out: ZoneHunt's
+  hunt window (`2a52160` put the hunt in the board), `1718746` on by
+  default and `79c9c4c` the round fold. Save Farm shows only while Saved
+  Farms is ticked. See "The Zone Board" in `docs/CLASSIC_DIFFERENCES.md`.
 - `25574f0`, `cdbcd82`, `084a8c2` and `6ff2ecd` the session timer strip on
   Kills & Loot (2026-11-30, as they are, off unless ticked).
 - `ce23bcf`, `0cbd122`, `cb2d4d2`, `7bad3dc`, `d8e4fda`, `fdeed35`, `0cb5201`,

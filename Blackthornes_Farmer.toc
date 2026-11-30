@@ -82,6 +82,7 @@ Logic\Transfer.lua
 Logic\GuildShare.lua
 Logic\Contribute.lua
 Logic\CSV.lua
+Logic\ZoneBoard.lua
 Logic\SavedFarms.lua
 
 UI\Theme.lua
@@ -119,6 +120,8 @@ UI\SessionTimer.lua
 UI\KillGoal.lua
 UI\Grinding.lua
 UI\GatherToCap.lua
+UI\ZoneBoard.lua
+UI\ZoneBoardFX.lua
 UI\GatherRoute.lua
 UI\RouteWindow.lua
 UI\Stats.lua
