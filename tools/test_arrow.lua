@@ -831,4 +831,48 @@ end
 
 
 
+-- There: the pill shows "You're there" a moment, then puts itself away
+-- with its map marker; a new goal may still bring it back. A node spot on
+-- a gathering walk moves on instead (the owner, 2026-12-05).
+do
+    -- A test above pins IsShown to true.
+    ArrowUI.frame.IsShown = function(self) return self._shown end
+    ns.db.arrowTurnedOff = nil
+    env.world.position = { 0.50, 0.50 }
+    Arrow:SetOn(true)
+    Arrow:Grind({ zone = "Elwynn Forest", label = "Test Camp", count = 1, mobs = {
+        { name = "Near Bandit", zone = "Elwynn Forest", coords = { 50, 50 }, minLevel = 5, maxLevel = 6 } } })
+    ns.SpotMarker:Show({ map = 37, x = 50, y = 50 }, { name = "Near Bandit", arrow = Arrow })
+    clock = clock + 10
+    ArrowUI:Draw(true)
+    suite.check("there, the pill says so", ArrowUI.state.mode == "arrived" and ArrowUI.frame:IsShown(),
+        ArrowUI.state.mode)
+    for _ = 1, (ArrowUI.ARRIVED_HOLD - 1) * 2 do
+        clock = clock + 0.5
+        ArrowUI:Draw()
+    end
+    suite.check("and stays a moment", Arrow.IsOn() and ArrowUI.frame:IsShown())
+    clock = clock + 0.5
+    ArrowUI:Draw()
+    clock = clock + 0.5
+    ArrowUI:Draw()
+    suite.check("then puts itself away", not Arrow.IsOn() and not ArrowUI.frame:IsShown())
+    suite.check("and forgets the camp and its map marker", Arrow.grind == nil and ns.SpotMarker.current == nil)
+    suite.check("a new goal may still turn it on", ns.db.arrowTurnedOff ~= true)
+    ArrowUI:Draw(true)
+    suite.check("it does not come back by itself", not Arrow.IsOn() and not ArrowUI.frame:IsShown())
+
+    Arrow:SetOn(true)
+    Arrow:Aim("Copper Ore", { name = "Copper Vein", zone = "Elwynn Forest" })
+    clock = clock + 10
+    ArrowUI:Draw(true)
+    for _ = 1, 24 do
+        clock = clock + 0.5
+        ArrowUI:Draw()
+    end
+    suite.check("a gathering walk moves on, still on", Arrow.IsOn() and ArrowUI.state.mode ~= "off",
+        ArrowUI.state.mode)
+    env.world.position = { 0.45, 0.50 }
+end
+
 suite.done()

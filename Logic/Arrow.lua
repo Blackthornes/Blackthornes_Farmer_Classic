@@ -105,10 +105,12 @@ local function ClearMarker(arrow)
     end
 end
 
-function Arrow:SetOn(on)
+--- `arrived` (off only): it put itself away on arrival, so a new goal may
+--- turn it on again; the player putting it away stops that.
+function Arrow:SetOn(on, arrived)
     ns.db.arrowShown = on and true or false
     -- The player put it away: a new goal never turns it on again.
-    if not on then ns.db.arrowTurnedOff = true end
+    if not on and not arrived then ns.db.arrowTurnedOff = true end
     if not on then
         -- Put away: it cancels what it was tracking, the picked spot, zone
         -- or Grind camp and which goal to follow, and the map marker laid
@@ -378,6 +380,19 @@ function Arrow:NoteArrivals(here, now)
         end
     end
     return any
+end
+
+--- The pill showed "You're there" a moment at `target` (UI/Arrow.lua).
+--- A node spot is one stop of a walk: the list is worked out again, so the
+--- next spot comes up, and false. Anywhere else the arrow puts itself away
+--- as its close gem does, the goals kept (the owner, 2026-12-05), and true.
+function Arrow:Arrived(target)
+    if type(target) == "table" and NODE_KINDS[target.kind or ""] then
+        self.listedAt = nil
+        return false
+    end
+    self:SetOn(false, true)
+    return true
 end
 
 --- Something the arrow shows changed: work it out again on the next draw.
