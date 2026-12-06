@@ -14,13 +14,20 @@ local L = ns.L
 --
 --     /cleartarget
 --     /targetexact <mob name>
+--     /cleartarget [dead]
 --     /ping [@target,exists] attack        (only with Ping It ticked)
+--     /tm [@target,harm,nodead] !8         (only with Mark With a Skull)
 --
--- /cleartarget first, so a click that finds no such mob near leaves no
--- target, the ping has nothing to point at, and the chat line can say so.
--- The skull is set after the click by SetRaidTarget, only on that mob and
--- only if it has no skull yet (the game's marker toggles off when set
--- twice).
+-- /cleartarget first, so a click that finds no such mob near (or only its
+-- corpse) leaves no target, the ping and skull have nothing to point at,
+-- and the chat line can say so. The skull goes on inside the macro too:
+-- SetRaidTarget is protected on Forever, and called from our own Lua after
+-- the click the game blocked the addon (seen in game 2026-11-29). "!8"
+-- puts a skull on and never takes one off; "~8" (a party member who is
+-- not the leader) only marks a mob with no mark yet, so a friend's mark
+-- stays. A raid member without lead or assist gets no mark line. Nothing
+-- after the click calls a protected function: the Lua that runs then only
+-- reads whether there is a target, picks the row and says so in chat.
 --
 -- Secure frames have two rules here, the same ones Tradeskills' profession
 -- opener follows:
@@ -41,9 +48,11 @@ ns.ZoneBoardTarget = ZoneTarget
 
 ZoneTarget.BUTTON = "BlackthornesFarmerZoneTarget"
 ZoneTarget.SKULL = 8
--- Fire on the release only, as Tradeskills found in game: registered for
--- key down, its secure button never fired and the release fell through.
-ZoneTarget.CLICKS = "AnyUp"
+-- Registered for press and release, with useOnKeyDown false: the game
+-- hands an addon's secure button no word that a click is the mouse's, so
+-- the macro runs once, on the release, whatever the player's key down
+-- setting. The press's PostClick is skipped.
+ZoneTarget.CLICKS = { "AnyUp", "AnyDown" }
 
 local STRATA_ABOVE = {
     BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", HIGH = "DIALOG",
@@ -77,6 +86,49 @@ function ZoneTarget.CanPing()
     return type(rawget(_G, "C_Ping")) == "table" or type(rawget(_G, "SLASH_PING1")) == "string"
 end
 
+--- The client's own word for the target marker command ("/tm" in English).
+function ZoneTarget.MarkCommand()
+    local cmd = rawget(_G, "SLASH_TARGET_MARKER1")
+    if type(cmd) == "string" and cmd:find("^/[^%s%c]+$") then return cmd end
+    return nil
+end
+
+-- A client flag as true or false; nil when it can't be read (a secret).
+local function Flag(name, ...)
+    local fn = rawget(_G, name)
+    if type(fn) ~= "function" then return false end
+    local ok, value = pcall(function(...)
+        local v = fn(...)
+        local secret = rawget(_G, "issecretvalue")
+        if type(secret) == "function" and secret(v) then return nil end
+        return v and true or false
+    end, ...)
+    if not ok then return nil end
+    return value
+end
+
+--- Who may mark now: "set" alone, as party leader, or with raid lead or
+--- assist; "free" for another party member (mark only a mob with none);
+--- nil in a raid without lead or assist, or when the game won't say.
+function ZoneTarget.MarkRight()
+    local raid, group = Flag("IsInRaid"), Flag("IsInGroup")
+    if raid == false and group == false then return "set" end
+    if Flag("UnitIsGroupLeader", "player") then return "set" end
+    if raid == false then return "free" end
+    if raid == true and Flag("UnitIsGroupAssistant", "player") then return "set" end
+    return nil
+end
+
+--- The skull line for the macro, or nil.
+function ZoneTarget.MarkLine()
+    if not ZoneTarget.SkullOn() then return nil end
+    local cmd = ZoneTarget.MarkCommand()
+    if not cmd then return nil end
+    local right = ZoneTarget.MarkRight()
+    if not right then return nil end
+    return cmd .. " [@target,harm,nodead] " .. (right == "set" and "!" or "~") .. ZoneTarget.SKULL
+end
+
 function ZoneTarget:SetOn(on)
     if not ns.db then return end
     if on then ns.db.zoneBoardTarget = nil else ns.db.zoneBoardTarget = false end
@@ -86,6 +138,8 @@ end
 function ZoneTarget:SetSkull(on)
     if not ns.db then return end
     if on then ns.db.zoneBoardSkull = nil else ns.db.zoneBoardSkull = false end
+    -- The skull is a line of the macro of the row under the mouse.
+    if self.button and self.name then self:SetMacro(self.name) end
 end
 
 function ZoneTarget:SetPing(on)
@@ -103,10 +157,12 @@ end
 --- any is cut, so it can never add a line of its own.
 function ZoneTarget.Macro(name)
     name = tostring(name or ""):gsub("[\r\n]", " ")
-    local lines = { "/cleartarget", "/targetexact " .. name }
+    local lines = { "/cleartarget", "/targetexact " .. name, "/cleartarget [dead]" }
     if ZoneTarget.PingOn() and ZoneTarget.CanPing() then
         lines[#lines + 1] = "/ping [@target,exists] attack"
     end
+    local mark = ZoneTarget.MarkLine()
+    if mark then lines[#lines + 1] = mark end
     return table.concat(lines, "\n")
 end
 
@@ -126,48 +182,44 @@ end
 -- After the click
 --------------------------------------------------------------------------------
 
---- Whether the target now is `name`. A value the game will not let us
---- read (a dungeon's secret name) counts as "can't tell": nil.
-function ZoneTarget.Targeted(name)
+--- Whether anything is targeted now. The macro clears the target first and
+--- again on a corpse, so no target means no living one was close enough.
+--- A value the game will not let us read counts as "can't tell": nil.
+function ZoneTarget.HasTarget()
+    local exists = rawget(_G, "UnitExists")
+    if type(exists) == "function" then return Flag("UnitExists", "target") end
     local fn = rawget(_G, "UnitName")
     if type(fn) ~= "function" then return nil end
-    local ok, same = pcall(function()
-        local got = fn("target")
-        if got == nil then return false end
-        local secret = rawget(_G, "issecretvalue")
-        if type(secret) == "function" and secret(got) then return nil end
-        return got == name
-    end)
+    local ok, got = pcall(fn, "target")
     if not ok then return nil end
-    return same
+    return got ~= nil
 end
 
---- Put a skull on the target, unless it has one, is dead, or this player
---- may not mark here (a raid needs lead or assist).
-function ZoneTarget:Skull()
-    local set, get = rawget(_G, "SetRaidTarget"), rawget(_G, "GetRaidTargetIndex")
-    if type(set) ~= "function" then return false end
-    if type(get) == "function" then
-        local ok, index = pcall(get, "target")
-        if ok and index == self.SKULL then return false end
+-- One "not close enough" line per mob in this long, however fast the clicks.
+ZoneTarget.QUIET = 2
+
+local function Now()
+    local fn = rawget(_G, "GetTime")
+    if type(fn) == "function" then
+        local ok, t = pcall(fn)
+        if ok and type(t) == "number" then return t end
     end
-    local dead = rawget(_G, "UnitIsDead")
-    if type(dead) == "function" then
-        local ok, isDead = pcall(dead, "target")
-        if ok and isDead == true then return false end
-    end
-    local inRaid = rawget(_G, "IsInRaid")
-    if type(inRaid) == "function" and select(2, pcall(inRaid)) == true then
-        local lead, assist = rawget(_G, "UnitIsGroupLeader"), rawget(_G, "UnitIsGroupAssistant")
-        local okL, isLead = pcall(lead or function() return false end, "player")
-        local okA, isAssist = pcall(assist or function() return false end, "player")
-        if not ((okL and isLead) or (okA and isAssist)) then return false end
-    end
-    return pcall(set, "target", self.SKULL) and true or false
+    return os.time()
+end
+
+--- Says in chat that `name` was not found, once for a burst of clicks.
+function ZoneTarget:SayMissed(name)
+    local now = Now()
+    if self.missedName == name and self.missedAt and now - self.missedAt < self.QUIET then return false end
+    self.missedName, self.missedAt = name, now
+    ns.Print(L.Format("No %s close enough to target.", name))
+    return true
 end
 
 --- Runs after the secure button's own click (the macro has already run).
-function ZoneTarget:OnClicked(mouse)
+--- Only reads and picks: it never calls a protected function.
+function ZoneTarget:OnClicked(mouse, down)
+    if down then return end
     local row = self.row
     local data = row and row.data
     if not data then return end
@@ -177,12 +229,12 @@ function ZoneTarget:OnClicked(mouse)
         return
     end
     if board then board:Pick(data.name) end
-    local got = ZoneTarget.Targeted(data.name)
-    if got == false then
-        ns.Print(L.Format("No %s close enough to target.", data.name))
-    elseif got and self.SkullOn() then
-        self:Skull()
-    end
+    -- "type1" answers only a plain left click: with Shift, Ctrl or Alt held
+    -- no macro ran, so there is nothing to report.
+    local mod = rawget(_G, "IsModifierKeyDown")
+    if type(mod) == "function" and select(2, pcall(mod)) == true then return end
+    if mouse ~= "LeftButton" then return end
+    if self.HasTarget() == false then self:SayMissed(data.name) end
 end
 
 function ZoneTarget:OnDoubleClicked()
@@ -222,11 +274,11 @@ function ZoneTarget:MakeButton()
     local button = CreateFrame("Button", self.BUTTON, UIParent, "SecureActionButtonTemplate")
     button:Hide()
     button:EnableMouse(true)
-    pcall(button.RegisterForClicks, button, self.CLICKS)
+    pcall(button.RegisterForClicks, button, unpack(self.CLICKS))
     button:SetAttribute("useOnKeyDown", false)
     button:SetAttribute("type1", "macro")
 
-    button:SetScript("PostClick", function(_, mouse) ZoneTarget:OnClicked(mouse) end)
+    button:HookScript("PostClick", function(_, mouse, down) ZoneTarget:OnClicked(mouse, down) end)
     button:SetScript("OnDoubleClick", function() ZoneTarget:OnDoubleClicked() end)
     button:SetScript("OnEnter", function()
         Hover(ZoneTarget.row, true)

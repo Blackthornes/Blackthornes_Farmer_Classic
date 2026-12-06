@@ -6,7 +6,11 @@
 --      not its eye), parented to UIParent and never anchored to the row,
 --      set to clear the target and target the mob by its exact name.
 --   2. A left-click targets it, picks the row and puts a skull on it, once.
---      Found nothing: one chat line, no skull.
+--      Found nothing: one chat line, no skull. The skull and the ping are
+--      lines of the macro: no protected function is ever called from our
+--      Lua after the click (in game a SetRaidTarget there got the addon
+--      blocked, 2026-11-29). A found mob never gets the "not close enough"
+--      line, and a burst of clicks gets it once.
 --   3. Ping It (off unless ticked) adds the ping line; Mark With a Skull
 --      unticked leaves the skull off; Click to Target unticked: no button.
 --   4. Right-click opens the row's menu; double-click goes there; the wheel
@@ -77,7 +81,15 @@ end
 -- The world: which mobs stand near, and the target's skull.
 local near = {}
 local marks = {}
-_G.SetRaidTarget = function(unit, index) marks[#marks + 1] = { unit, index }; env.world.skull = index end
+-- Protected on Forever: only the secure macro may do these. A call from
+-- our own Lua is what the game blocked.
+local protected = {}
+for _, fn in ipairs({ "SetRaidTarget", "TargetUnit", "ClearTarget", "TargetByName" }) do
+    _G[fn] = function() protected[#protected + 1] = fn end
+end
+_G.C_Ping = nil
+_G.SLASH_TARGET_MARKER1 = "/tm"
+_G.UnitExists = function(unit) return unit == "target" and env.world.target ~= nil end
 _G.GetRaidTargetIndex = function() return env.world.skull end
 _G.UnitIsDead = function(unit)
     if unit ~= "target" then return false end
@@ -85,21 +97,35 @@ _G.UnitIsDead = function(unit)
 end
 
 -- A click on the secure button runs its macro, then its PostClick.
+-- The game's macro, as far as this needs. near[name] is "dead" for a corpse.
 local function RunMacro(text)
     for line in (text or ""):gmatch("[^\n]+") do
         if line == "/cleartarget" then
             env.world.target, env.world.skull = nil, nil
+        elseif line == "/cleartarget [dead]" then
+            if env.world.target and env.world.target.dead then env.world.target, env.world.skull = nil, nil end
         end
         local name = line:match("^/targetexact (.+)$")
         if name and near[name] then
-            env.world.target = { name = name, level = 10, dead = false, guid = "NEAR-" .. name }
+            env.world.target = { name = name, level = 10, dead = near[name] == "dead", guid = "NEAR-" .. name }
+        end
+        -- /tm: "!n" sets n and never takes it off; "~n" only on a unit with none.
+        local how, icon = line:match("^/tm %[@target,harm,nodead%] ([!~])(%d)$")
+        if how and env.world.target and not env.world.target.dead then
+            if how == "!" or env.world.skull == nil then
+                marks[#marks + 1] = { "target", tonumber(icon) }
+                env.world.skull = tonumber(icon)
+            end
         end
     end
 end
+-- The press then the release, as the game sends them; the macro runs on
+-- the release (useOnKeyDown false).
 local function Click(button, mouse)
     mouse = mouse or "LeftButton"
-    if mouse == "LeftButton" then RunMacro(button:GetAttribute("macrotext1")) end
     local post = button:GetScript("PostClick")
+    if post then post(button, mouse, true) end
+    if mouse == "LeftButton" then RunMacro(button:GetAttribute("macrotext1")) end
     if post then post(button, mouse, false) end
 end
 
@@ -147,11 +173,14 @@ check("it is placed by screen spot, never anchored to the row",
 check("it covers the row", button._w == 324 and button._h == 36, tostring(button._w) .. "x" .. tostring(button._h))
 check("it is set to target the mob by exact name",
     button:GetAttribute("type1") == "macro"
-    and button:GetAttribute("macrotext1") == "/cleartarget\n/targetexact " .. name1,
+    and button:GetAttribute("macrotext1") == "/cleartarget\n/targetexact " .. name1
+        .. "\n/cleartarget [dead]\n/tm [@target,harm,nodead] !8",
     button:GetAttribute("macrotext1"))
 check("it fires on the release", button:GetAttribute("useOnKeyDown") == false)
+check("the skull is a line of the macro", button:GetAttribute("macrotext1"):find("/tm [@target,harm,nodead] !8", 1, true) ~= nil)
 check("no ping while Ping It is off", not button:GetAttribute("macrotext1"):find("/ping", 1, true))
-check("a name can never add a line of its own", Target.Macro("Bad\n/run x") == "/cleartarget\n/targetexact Bad /run x")
+check("a name can never add a line of its own",
+    Target.Macro("Bad\n/run x"):match("^/cleartarget\n/targetexact Bad /run x\n") ~= nil)
 
 -- The eye keeps its clicks.
 first.eye._shown = true
@@ -173,17 +202,26 @@ check("the row looks hovered under the button", first.hover == true)
 near[name1] = true
 env.chat = {}
 marks = {}
+protected = {}
 Click(button)
 check("a left-click targets the mob", env.world.target and env.world.target.name == name1)
 check("and picks its row", UI.picks.finish == name1, UI.picks.finish)
 check("and puts a skull on it", #marks == 1 and marks[1][1] == "target" and marks[1][2] == 8)
 check("no chat line when it is found", #env.chat == 0, env.chat[1])
--- Clicked again with the skull on: the game's marker would toggle off.
-env.world.skull = 8
-RunMacro("/targetexact " .. name1)
-local post = button:GetScript("PostClick")
-post(button, "LeftButton", false)
-check("a second click leaves the skull be", #marks == 1, #marks)
+check("no protected function is called from our Lua", #protected == 0, table.concat(protected, ", "))
+-- Clicked again with the skull on: "!8" keeps it on.
+Click(button)
+check("a second click keeps the skull on", env.world.skull == 8)
+check("and still calls nothing protected", #protected == 0, table.concat(protected, ", "))
+
+-- Found, but its name reads back unlike the board's (a case or a space):
+-- a target is a target, so no "not close enough" line.
+local unitNameWas = _G.UnitName
+_G.UnitName = function() return "rot hide gnoll " end
+env.chat = {}
+Click(button)
+check("found by the game: never the not close enough line", #env.chat == 0, env.chat[1])
+_G.UnitName = unitNameWas
 
 -- Nothing near.
 local second = rows[2]
@@ -193,46 +231,82 @@ check("the button moves to the row hovered", Target.row == second
     and button:GetAttribute("macrotext1"):find("/targetexact " .. name2, 1, true) ~= nil)
 env.chat = {}
 marks = {}
+protected = {}
 Click(button)
 check("found nothing: no target", env.world.target == nil)
 check("found nothing: one chat line says so", #env.chat == 1
     and env.chat[1]:find(L.Format("No %s close enough to target.", name2), 1, true) ~= nil, env.chat[1])
 check("found nothing: no skull", #marks == 0)
 check("found nothing still picks the row", UI.picks.finish == name2)
+check("found nothing: nothing protected called", #protected == 0, table.concat(protected, ", "))
+Click(button)
+Click(button)
+check("a burst of clicks says it once", #env.chat == 1, #env.chat)
+Target.missedAt = Target.missedAt - Target.QUIET - 1
+Click(button)
+check("a later click says it again", #env.chat == 2, #env.chat)
 
--- A dead one is targeted but not marked.
-near[name2] = true
-_G.UnitIsDead = function() return true end
+-- Only a corpse near: the macro lets it go; no skull, one line.
+near[name2] = "dead"
+Target.missedAt = nil
+env.chat = {}
 marks = {}
 Click(button)
+check("a corpse is not kept as the target", env.world.target == nil)
 check("no skull on a corpse", #marks == 0)
-_G.UnitIsDead = function() return false end
+check("a corpse alone says not close enough", #env.chat == 1, #env.chat)
+near[name2] = true
 
--- In a raid without lead or assist the skull is not tried.
+-- Who may mark: a raid without lead or assist gets no mark line.
 _G.IsInRaid = function() return true end
+_G.IsInGroup = function() return true end
 _G.UnitIsGroupLeader = function() return false end
 _G.UnitIsGroupAssistant = function() return false end
-marks = {}
-Click(button)
-check("no skull in a raid without lead or assist", #marks == 0)
+Target:SetMacro(name2)
+check("no skull line in a raid without lead or assist", not button:GetAttribute("macrotext1"):find("/tm", 1, true))
 _G.UnitIsGroupAssistant = function() return true end
-Click(button)
-check("a skull with assist", #marks == 1)
-_G.IsInRaid, _G.UnitIsGroupLeader, _G.UnitIsGroupAssistant = nil, nil, nil
+Target:SetMacro(name2)
+check("a skull line with assist", button:GetAttribute("macrotext1"):find("/tm [@target,harm,nodead] !8", 1, true) ~= nil)
+-- A party member who is not the leader marks only a mob with no mark.
+_G.IsInRaid = function() return false end
+_G.UnitIsGroupLeader = function() return false end
+Target:SetMacro(name2)
+check("a party member's line leaves a friend's mark", button:GetAttribute("macrotext1"):find("/tm [@target,harm,nodead] ~8", 1, true) ~= nil)
+_G.IsInRaid, _G.IsInGroup, _G.UnitIsGroupLeader, _G.UnitIsGroupAssistant = nil, nil, nil, nil
+-- A client without the marker command gets no mark line.
+_G.SLASH_TARGET_MARKER1 = nil
+Target:SetMacro(name2)
+check("no marker command: no mark line", not button:GetAttribute("macrotext1"):find("/tm", 1, true))
+_G.SLASH_TARGET_MARKER1 = "/tm"
+Target:SetMacro(name2)
+
+-- A shift-click runs no macro, so it says nothing.
+_G.IsModifierKeyDown = function() return true end
+near[name2] = nil
+Target.missedAt = nil
+env.chat = {}
+local post = button:GetScript("PostClick")
+post(button, "LeftButton", false)
+check("a shift-click says nothing", #env.chat == 0, env.chat[1])
+_G.IsModifierKeyDown = nil
+near[name2] = true
 
 -- A name the game won't let us read says nothing.
-local unitName = _G.UnitName
-_G.UnitName = function() return env.Secret("name") end
+local unitExists = _G.UnitExists
+near[name2] = nil
+Target.missedAt = nil
+_G.UnitExists = function() return env.Secret("exists") end
 env.chat = {}
 local ok = pcall(Click, button)
-check("a secret target name raises nothing", ok)
-local secretName, undo = env.SecretString("name")
-_G.UnitName = function() return secretName end
+check("a secret answer raises nothing", ok)
+local secretValue, undo = env.SecretString("exists")
+_G.UnitExists = function() return secretValue end
 env.chat = {}
 ok = pcall(Click, button)
 undo()
-check("a secret target name says nothing", ok and #env.chat == 0, env.chat[1])
-_G.UnitName = unitName
+check("a secret answer says nothing", ok and #env.chat == 0, env.chat[1])
+_G.UnitExists = unitExists
+near[name2] = true
 
 -- 3.
 Target:SetPing(true)
@@ -240,7 +314,8 @@ check("Ping It stays off when the game has no ping", not button:GetAttribute("ma
 _G.C_Ping = {}
 Target:SetPing(true)
 check("Ping It adds the ping line", button:GetAttribute("macrotext1")
-    == "/cleartarget\n/targetexact " .. name2 .. "\n/ping [@target,exists] attack", button:GetAttribute("macrotext1"))
+    == "/cleartarget\n/targetexact " .. name2 .. "\n/cleartarget [dead]\n/ping [@target,exists] attack"
+        .. "\n/tm [@target,harm,nodead] !8", button:GetAttribute("macrotext1"))
 Target:SetPing(false)
 check("Ping It off takes it away", not button:GetAttribute("macrotext1"):find("/ping", 1, true))
 check("Ping It is saved only when on", ns.db.zoneBoardPing == nil)
@@ -250,6 +325,7 @@ marks = {}
 env.world.skull = nil
 Click(button)
 check("Mark With a Skull off: no skull", #marks == 0)
+check("Mark With a Skull off: no mark line", not button:GetAttribute("macrotext1"):find("/tm", 1, true))
 Target:SetSkull(true)
 check("the skull switch is saved only when off", ns.db.zoneBoardSkull == nil)
 
