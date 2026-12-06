@@ -152,6 +152,31 @@ UI:ShowTab("search")
 Settle()
 suite.check("a board that lands on another tab is kept, not drawn", draws == 0, draws)
 
+--------------------------------------------------------------------------------
+-- Each item priced once a build, not once a slice
+--------------------------------------------------------------------------------
+
+-- With small slices the board priced the same drop again every frame, and
+-- the tab took seconds to fill (2026-12-05). A hundred mobs drop one cloth.
+for index = 1, 100 do
+    ns.DB:RegisterItem({ name = "Soon Shared Cloth", id = 881000, category = "misc",
+        sources = { { kind = "mob", name = "Soon Cloth Ogre " .. index, zone = "Nowhere",
+            minLevel = 10, maxLevel = 12, chance = 20 } } })
+end
+local asked = {}
+_G.BlackthornesTS.Prices.GetValue = function(_, id)
+    asked[id] = (asked[id] or 0) + 1
+    return price
+end
+local done
+Rankings:BuildSoon(function() done = true end)
+local slices = Settle() + 1
+suite.check("the cloth board took many slices", done and slices > 10, slices)
+suite.check("the shared cloth was priced once for the whole build", asked[881000] == 1, asked[881000])
+asked = {}
+Rankings:Build()
+suite.check("as many times as in one go", asked[881000] == 1, asked[881000])
+
 _G.debugprofilestop = nil
 
 suite.done()
