@@ -156,6 +156,9 @@ Copied over since, one at a time:
   `UI/SharedChoices.lua`). The card and arrow looks those commits came
   with (`671a4fc`, `c3f783e`, `9015c91`, `9e47da4`) were not taken: Era
   keeps its own card and dial, and only the words and the ghost tint came.
+- `1a145c0`, `31e6f5c` and `4021188` the arrow put away for good: its close
+  gem (or TomTom's arrow cleared) cancels what it tracked, and a newer
+  Blackthornes arrow puts it away (2026-12-06, as they are).
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
