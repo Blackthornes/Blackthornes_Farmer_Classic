@@ -9,7 +9,8 @@
 -- in the index by name as it stands, and the index is what laying it all
 -- out again would give; the look for a rank-up after kills builds no table
 -- of every mob, and the order it keeps is the one laying it all out again
--- gives.
+-- gives; the shipped world drop rows are summed once, not on every kill,
+-- and again after a minute or while the client has yet to name an item.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("hitches")
@@ -340,5 +341,57 @@ Tracker:Store()[Rank(12)] = nil
 Look("a mob taken away")
 check("it is off the board", RankUp.snapshot.byMob[Rank(12)] == nil)
 Tracker.Tallies = realTallies
+
+--------------------------------------------------------------------------------
+-- 5. The shipped world drops, summed once
+--------------------------------------------------------------------------------
+
+local WorldDrops = ns.WorldDrops
+local clock = 5000
+_G.GetTime = function() return clock end
+local known = { [98501] = true }
+local prices = { [98501] = 300 }
+_G.C_Item = {
+    GetItemInfo = function(id) return "item", nil, 2, 1, 1, "", "", 1, "", "", prices[id] or 0 end,
+    GetItemInfoInstant = function(id)
+        if not known[id] then return nil end
+        return id, "Armor", "Cloth", "", 1, 4, 1
+    end,
+}
+local band = WorldDrops.Band(12)
+ns.DB.worldDrops = { kills = { [tostring(band)] = 200 }, drops = { { band, 98501, 2, 8 } } }
+WorldDrops.Forget()
+WorldDrops.ForgetGear()
+
+local first = WorldDrops:Shipped()
+check("the shipped band is summed", first[band] and first[band].kills == 200 and first[band].drops[2] == 8
+    and first[band].value == 8 * 300, first[band] and first[band].value)
+Kill("Hitch Wolf 6", ZONE)
+check("a kill does not sum the shipped rows again", WorldDrops:Shipped() == first)
+local _, byBand = WorldDrops:Bands()
+check("the bands read the kept sum", byBand[band] == first[band])
+
+prices[98501] = 500
+clock = clock + WorldDrops.KEEP_FOR - 1
+check("it is kept for a minute", WorldDrops:Shipped() == first)
+clock = clock + 2
+local later = WorldDrops:Shipped()
+check("then summed again, at the price as it is now", later ~= first and later[band].value == 8 * 500,
+    later[band].value)
+
+-- An item the client has not named yet: asked again every time.
+ns.DB.worldDrops.drops[2] = { band, 98502, 2, 4 }
+WorldDrops.Forget()
+local unsure = WorldDrops:Shipped()
+check("an item the client has yet to name is left out", unsure[band].drops[2] == 8)
+check("and the sum is not kept", WorldDrops:Shipped() ~= unsure)
+known[98502] = true
+WorldDrops.ForgetGear()
+local sure = WorldDrops:Shipped()
+check("once named it counts", sure[band].drops[2] == 12)
+check("and the sum is kept", WorldDrops:Shipped() == sure)
+check("Forget sums it again", (WorldDrops.Forget() or true) and WorldDrops:Shipped() ~= sure)
+ns.DB.worldDrops = nil
+WorldDrops.Forget()
 
 suite.done()
