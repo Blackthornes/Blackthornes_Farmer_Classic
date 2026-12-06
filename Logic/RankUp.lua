@@ -238,45 +238,97 @@ function RankUp:Compare()
         return nil
     end
 
-    local store = ns.Tracker:Tallies()
-    local byMob, kills = {}, {}
-    for name, entry in pairs(snapshot.byMob) do byMob[name] = entry end
-    for name, count in pairs(snapshot.kills) do kills[name] = count end
-
     -- Only mobs whose kill count moved are valued again: yours, and any a
-    -- share, an import or a reset changed.
-    local changed = {}
-    for name, record in pairs(store) do
-        if type(name) == "string" then
-            local count = KillsOf(record)
-            if count ~= (kills[name] or 0) and (count >= ns.Tracker.MIN_KILLS or byMob[name]) then
-                changed[name] = true
-            end
+    -- share, an import or a reset changed. Every line is looked at, but
+    -- nothing is built for the ones that stand as they were.
+    local byMob, kills = snapshot.byMob, snapshot.kills
+    local seen, changed, any = self.seen or {}, {}, false
+    self.seen = seen
+    for name in pairs(seen) do seen[name] = nil end
+    ns.Tracker:EachLine(function(name, record)
+        seen[name] = true
+        local count = KillsOf(record)
+        if count ~= (kills[name] or 0) and (count >= ns.Tracker.MIN_KILLS or byMob[name]) then
+            changed[name] = count
+            any = true
+        end
+    end)
+    for name in pairs(byMob) do
+        if not seen[name] then
+            changed[name] = 0
+            any = true
         end
     end
-    for name in pairs(byMob) do
-        if store[name] == nil then changed[name] = true end
+    -- Nothing on the board moved (a mob still short of its kills): the
+    -- order stands.
+    if not any then return nil end
+
+    -- An auction scan is laying the order out again and holds this one to
+    -- compare with (Build with `keep`): it is left as it is, and a copy
+    -- takes the change.
+    local list = snapshot.list
+    if self.building and self.building.old == snapshot then
+        byMob, kills, list = {}, {}, {}
+        for name, entry in pairs(snapshot.byMob) do byMob[name] = entry end
+        for name, count in pairs(snapshot.kills) do kills[name] = count end
+        for index, entry in ipairs(snapshot.list) do list[index] = entry end
     end
 
-    for name in pairs(changed) do
-        kills[name] = KillsOf(store[name])
-        byMob[name] = Measured(name)
-    end
-
-    -- Laying out the new order renumbers entries the old one shares, so the
-    -- old places are read first.
+    -- The old places are read before anything moves.
     local before = Top(snapshot.list, self.TOP + 1)
     local wasRank = {}
-    for _, entry in ipairs(snapshot.list) do wasRank[entry.mob] = entry.rank end
-
-    local after = Order(byMob)
-    self.snapshot = { byMob = byMob, kills = kills, hidden = snapshot.hidden, list = after }
-
-    -- The cards show ranks: redraw them only when a place moved.
-    local moved = #after ~= #snapshot.list
-    for _, entry in ipairs(after) do
-        if wasRank[entry.mob] ~= entry.rank then moved = true break end
+    for name in pairs(changed) do
+        local entry = snapshot.byMob[name]
+        wasRank[name] = entry and entry.rank or nil
     end
+    for name in pairs(killed) do
+        local entry = snapshot.byMob[name]
+        wasRank[name] = entry and entry.rank or nil
+    end
+    local wasCount = #list
+
+    -- Each changed mob is lifted out of the order and put back where its
+    -- new worth belongs: the order a full sort would give, since no two
+    -- entries compare the same (ByValue), without sorting the rest.
+    for name in pairs(changed) do
+        local old = byMob[name]
+        if old then
+            -- Its rank is its place, until an entry before it is lifted out.
+            local at = old.rank
+            if list[at] ~= old then
+                at = nil
+                for index = 1, #list do
+                    if list[index] == old then at = index break end
+                end
+            end
+            if at then table.remove(list, at) end
+        end
+    end
+    for name, count in pairs(changed) do
+        kills[name] = count
+        local entry = Measured(name)
+        byMob[name] = entry
+        if entry then
+            local low, high = 1, #list + 1
+            while low < high do
+                local middle = math.floor((low + high) / 2)
+                if ByValue(list[middle], entry) then low = middle + 1 else high = middle end
+            end
+            table.insert(list, low, entry)
+        end
+    end
+
+    -- The cards show ranks: redraw them only when a place moved. An entry
+    -- valued again is a new table: its old place is wasRank's.
+    local moved = #list ~= wasCount
+    for index, entry in ipairs(list) do
+        local was = entry.rank
+        if was == nil then was = wasRank[entry.mob] end
+        if was ~= index then moved = true end
+        entry.rank = index
+    end
+    local after = list
+    self.snapshot = { byMob = byMob, kills = kills, hidden = snapshot.hidden, list = after }
     if moved then self:Changed() end
 
     -- The kill that moved its mob furthest up into the top: one new to the

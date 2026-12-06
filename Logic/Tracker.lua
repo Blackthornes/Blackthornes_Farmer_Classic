@@ -445,22 +445,38 @@ function Tracker:Tally(key)
     return type(tally) == "table" and tally or nil
 end
 
---- Every line's tally by key: each mob by name, or by zone once split.
-function Tracker:Tallies()
-    local out = {}
+--- Call `fn(key, tally)` for every line: each mob by name, or by zone once
+--- split (IsSplit). Builds no table, for a reader that only looks.
+function Tracker:EachLine(fn)
     for name, mob in pairs(self:Store()) do
         if type(name) == "string" and type(mob) == "table" then
-            if self:IsSplit(name) then
-                for zone, tally in pairs(mob.zones) do
+            local zones = type(mob.zones) == "table" and mob.zones or nil
+            local lines = 0
+            if zones then
+                for zone, tally in pairs(zones) do
                     if type(zone) == "string" and type(tally) == "table" and (tonumber(tally.kills) or 0) > 0 then
-                        out[Tracker.ZoneKey(name, zone)] = tally
+                        lines = lines + 1
+                        if lines > 1 then break end
+                    end
+                end
+            end
+            if lines > 1 then
+                for zone, tally in pairs(zones) do
+                    if type(zone) == "string" and type(tally) == "table" and (tonumber(tally.kills) or 0) > 0 then
+                        fn(Tracker.ZoneKey(name, zone), tally)
                     end
                 end
             else
-                out[name] = mob
+                fn(name, mob)
             end
         end
     end
+end
+
+--- Every line's tally by key: each mob by name, or by zone once split.
+function Tracker:Tallies()
+    local out = {}
+    self:EachLine(function(key, tally) out[key] = tally end)
     return out
 end
 

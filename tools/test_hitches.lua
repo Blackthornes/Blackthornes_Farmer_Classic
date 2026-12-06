@@ -7,7 +7,9 @@
 -- change that could name the wrong mobs (the hide list) still reaches the
 -- board; a row added or taken out while playing (the guild's drops) is put
 -- in the index by name as it stands, and the index is what laying it all
--- out again would give.
+-- out again would give; the look for a rank-up after kills builds no table
+-- of every mob, and the order it keeps is the one laying it all out again
+-- gives.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("hitches")
@@ -248,5 +250,95 @@ DB:AddSource("Index Hide 3", { kind = "skinning", name = "Index Boar", zone = OT
     provenance = "guild" })
 check("a first skinning row lays the index out again", DB:ByName() ~= index)
 check("and it is right", Flat() == LongWay())
+
+--------------------------------------------------------------------------------
+-- 4. The look for a rank-up after kills
+--------------------------------------------------------------------------------
+
+local RankUp = ns.RankUp
+_G.C_Item = { GetItemInfo = function() return "item", nil, 1, 1, 1, "", "", 1, "", "", 0 end }
+_G.InCombatLockdown = function() return false end
+
+local function Coin(mob, copper, zone)
+    serial = serial + 1
+    env.world.zone = zone or ZONE
+    env.world.target = { name = mob, level = 10, dead = true, guid = "Rank-" .. serial }
+    env.world.loot = { { name = copper .. " Copper", money = true } }
+    Tracker:OnLoot()
+end
+local function Rank(index) return ("Rank Mob %02d"):format(index) end
+for mob = 1, 40 do
+    for _ = 1, 20 do Coin(Rank(mob), 1000 - 20 * mob) end
+end
+Frames()
+RankUp:Forget()
+RankUp:BuildNow()
+
+--- The order as text.
+local function Order(snapshot)
+    local out = {}
+    for index, entry in ipairs(snapshot.list) do
+        out[index] = ("%d:%s:%s:%s"):format(entry.rank, entry.mob, tostring(entry.value), tostring(entry.kills))
+    end
+    return table.concat(out, ";")
+end
+--- The order laid out from nothing, the kept one put back after.
+local function LaidOutAgain()
+    local kept, killed = RankUp.snapshot, RankUp.killed
+    RankUp.snapshot, RankUp.building = nil, nil
+    local text = Order(RankUp:BuildNow())
+    RankUp.snapshot, RankUp.killed = kept, killed
+    return text
+end
+
+local tallied = 0
+local realTallies = Tracker.Tallies
+Tracker.Tallies = function(...) tallied = tallied + 1 return realTallies(...) end
+local function Look(label)
+    -- The look the kills asked for is this one.
+    queue = {}
+    RankUp.pending = false
+    tallied = 0
+    local ok, move = pcall(RankUp.Compare, RankUp)
+    check(label .. ": the look runs", ok, move)
+    check(label .. ": no table of every mob is built", tallied == 0, tallied)
+    check(label .. ": the order is the one laid out again", Order(RankUp.snapshot) == LaidOutAgain(), label)
+    return move
+end
+
+check("a kill that changes nothing on the board moves nothing", (Coin("Rank Newcomer", 5000) or true)
+    and Look("a mob short of its kills") == nil)
+
+-- A big purse lifts Mob 30 up the order.
+Coin(Rank(30), 400000)
+local move = Look("a climb")
+check("the climb is told", move and move.mob == Rank(30) and move.to == 1 and move.from == 30,
+    move and (tostring(move.from) .. " to " .. tostring(move.to)))
+check("with the old top and the new", move.before[1].mob == Rank(1) and move.after[1].mob == Rank(30)
+    and move.after[2].mob == Rank(1) and move.after[2].rank == 2)
+
+-- A poor kill drops a mob down: no card, the order still right.
+Coin(Rank(2), 1)
+for _ = 1, 30 do Coin(Rank(2), 1) end
+check("a mob that sinks shows nothing", Look("a fall") == nil)
+
+-- A 20th kill puts a mob on the board.
+for _ = 1, 19 do Coin("Rank Newcomer", 5000) end
+move = Look("a mob new to the board")
+check("new to the board is told", move and move.mob == "Rank Newcomer" and move.new == true and move.from == nil)
+
+-- Several mobs between two looks.
+Coin(Rank(40), 90000) Coin(Rank(39), 80000) Coin(Rank(5), 1) Coin(Rank(17), 300)
+Look("four mobs at once")
+
+-- A mob killed in a second zone has a line for each.
+for _ = 1, 20 do Coin(Rank(7), 700, OTHER) end
+Look("a mob split by zone")
+
+-- A tally taken away (a reset, a share undone) leaves the order.
+Tracker:Store()[Rank(12)] = nil
+Look("a mob taken away")
+check("it is off the board", RankUp.snapshot.byMob[Rank(12)] == nil)
+Tracker.Tallies = realTallies
 
 suite.done()
