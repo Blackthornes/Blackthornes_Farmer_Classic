@@ -61,8 +61,8 @@ end
 -- Nobody's settings move
 --------------------------------------------------------------------------------
 
-suite.check("the four lines are known", #Shift.KEYS == 4, #Shift.KEYS)
-for _, key in ipairs({ "whereToFarm", "craftOrSell", "killCount", "bestDrops" }) do
+suite.check("the five lines are known", #Shift.KEYS == 5, #Shift.KEYS)
+for _, key in ipairs({ "whereToFarm", "craftOrSell", "killCount", "killTime", "bestDrops" }) do
     suite.check(key .. " on reads as Always", Shift:Mode(true, key) == Shift.ALWAYS)
     suite.check(key .. " off reads as Off", Shift:Mode(false, key) == Shift.OFF)
     suite.check(key .. " shows as it always did", Shift:Shows(key))

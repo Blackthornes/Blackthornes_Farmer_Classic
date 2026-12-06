@@ -43,6 +43,15 @@ local function Stub(fields)
 
     function frame:SetScript(script, fn) self._scripts[script] = fn end
     function frame:GetScript(script) return self._scripts[script] end
+    -- As the game's: runs after the script already set, or alone.
+    function frame:HookScript(script, fn)
+        local old = self._scripts[script]
+        if old then
+            self._scripts[script] = function(...) old(...) fn(...) end
+        else
+            self._scripts[script] = fn
+        end
+    end
 
     function frame:GetPoint()
         local p = self._point
@@ -299,6 +308,33 @@ function env.Secret(what)
     })
 end
 
+--- A secret string as the live game hands one out in a dungeon: type() says
+--- "string" and joining it works (the result is secret too), but indexing it,
+--- as `guid:match` does, raises. A real string stands in for it, and while
+--- the fake is on, `issecretvalue` names it and the string methods refuse it.
+--- Call the returned `undo` when done.
+function env.SecretString(what)
+    local value = "Creature-0-1-1-1-1-SECRET-" .. tostring(what)
+    local meta = getmetatable("")
+    local oldIndex, oldTest = meta.__index, _G.issecretvalue
+    _G.issecretvalue = function(v)
+        if type(v) ~= "string" then return false end
+        return string.find(v, "-SECRET-", 1, true) ~= nil
+    end
+    meta.__index = function(s, key)
+        if string.find(s, "-SECRET-", 1, true) then
+            error(("attempt to index local 'guid' (a secret string value, while "
+                .. "execution tainted by 'Blackthornes_Farmer')"), 0)
+        end
+        return string[key]
+    end
+    local function undo()
+        meta.__index = oldIndex
+        _G.issecretvalue = oldTest
+    end
+    return value, undo
+end
+
 --- Loot one corpse: point the target at `mob` and fire the loot event.
 function env.Loot(ns, mob, items)
     if mob then
@@ -363,6 +399,7 @@ local FILES = {
     "Logic/Session.lua",
     "Logic/XP.lua",
     "Logic/Stats.lua",
+    "Logic/KillTime.lua",
     "Logic/KillGoal.lua",
     "Logic/Moments.lua",
     "Logic/Butler.lua",
@@ -430,10 +467,12 @@ local UI_FILES = {
     "UI/GatherToCap.lua",
     "UI/ZoneBoard.lua",
     "UI/ZoneBoardFX.lua",
+    "UI/ZoneBoardTarget.lua",
     "UI/GatherRoute.lua",
     "UI/RouteWindow.lua",
     "UI/Stats.lua",
     "UI/SavedFarms.lua",
+    "UI/SearchSuggest.lua",
     "UI/MapMarkers.lua",
     "UI/Heat.lua",
     "UI/GrindPins.lua",

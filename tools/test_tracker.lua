@@ -650,4 +650,60 @@ suite.check("a panel saved from its centre is pinned by its top where it sits",
 suite.check("and saved that way", ns.db.trackerPoint == "TOPLEFT" and ns.db.trackerY == 650,
     ns.db.trackerPoint)
 
+-- Grow Upward: off by default; on, the bottom edge stays put as the panel
+-- grows, so the top moves (a player asked, 2026-11-30).
+do
+    local ui = ns.TrackerUI
+    local frame = ui.frame
+    suite.check("grow upward is off by default", ns.db.trackerGrowUp ~= true)
+
+    local height, left = 100, 40
+    frame.GetBottom = function() return 500 end
+    frame.GetLeft = function() return left end
+    frame.GetHeight = function() return height end
+    frame.GetTop = function() return 600 end
+    ui:SetGrowUp(true)
+    suite.check("the bottom is saved", ns.db.trackerBottom == 500, tostring(ns.db.trackerBottom))
+
+    height = 250
+    ui:KeepBottom()
+    suite.check("taller, the top rises and the bottom stays",
+        frame._point[1] == "TOPLEFT" and frame._point[5] == 750, tostring(frame._point[5]))
+
+    height = 120
+    ui:KeepBottom()
+    suite.check("shorter, the top drops", frame._point[5] == 620, tostring(frame._point[5]))
+
+    ui:SetGrowUp(false)
+    ns.db.trackerBottom = 500
+    height = 250
+    ui:KeepBottom()
+    suite.check("off, the top is left alone", frame._point[5] ~= 750, tostring(frame._point[5]))
+
+    -- Window Locations: Set Default with Grow Upward on (bug pass,
+    -- 2026-12-01): the old bottom edge was kept, so the panel went back to
+    -- its old height on screen and not to where it started.
+    -- The frame answers from where it was last put, as the game's does
+    -- (a 768 high screen).
+    local function Top()
+        local p = frame._point
+        return p[3] == "BOTTOMLEFT" and p[5] or 768 + p[5]
+    end
+    frame.GetLeft = function() return frame._point[4] end
+    frame.GetTop = Top
+    frame.GetBottom = function() return Top() - height end
+    ui:SetGrowUp(true)
+    height = 250
+    ui:KeepBottom()
+    ns.SettingsUI:ResetPositions()
+    suite.check("put back with Grow Upward on, it goes where it started",
+        frame:GetLeft() == 8 and frame:GetTop() == 768 - 190, tostring(frame:GetLeft()), tostring(frame:GetTop()))
+    -- From there it grows up from its new bottom edge (768 - 190 - 250).
+    ui:KeepBottom()
+    height = 400
+    ui:KeepBottom()
+    suite.check("then it grows up from the new spot", frame:GetTop() == 328 + 400, tostring(frame:GetTop()))
+    ui:SetGrowUp(false)
+end
+
 suite.done()

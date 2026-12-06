@@ -255,6 +255,9 @@ function SettingsUI:ResetPositions()
         "trackerPoint", "trackerX", "trackerY" }) do
         db[key] = defaults[key]
     end
+    -- Grow Upward's kept bottom edge goes too, or the panel went back to
+    -- its old height on screen (UI/Tracker.lua, KeepBottom).
+    db.trackerBottom = nil
 
     -- The search window's kept width goes too; the tabs grow it again from
     -- the next login, as wide as they need (UI:Claim).
@@ -767,6 +770,15 @@ function SettingsUI:BuildWindowsPage()
         end)
     controls.openSearch = searchButton
 
+    -- Names under the search box as you type (the owner said build it,
+    -- 2026-11-26). On unless unticked.
+    local namesRow = pages:Row("general", 2, L["Names As You Type:"],
+        L["Shows matching items, mobs and zones under the search box as you type."])
+    controls.searchNames = Widgets.CreateCheckbox(namesRow, L["On"], function(checked)
+        ns.Search.SetSuggestOn(checked)
+    end, true)
+    controls.searchNames:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     local _, rankingsButton = CommandRow(pages, "general", 2, L["Rankings:"], nil, L["Open"], "rankings")
     controls.rankings = rankingsButton
 
@@ -799,6 +811,23 @@ function SettingsUI:BuildWindowsPage()
         ns.Rankings:SetVendorOnly(checked)
     end, false)
     controls.rankingsVendorOnly:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- The owner, 2026-11-23: Rankings with only mobs near your level.
+    local nearRow = pages:Row("general", 2, L["Near My Level:"],
+        L.Format("Rankings show only mobs from %d levels below you to %d above.",
+            ns.Rankings.NEAR_BELOW, ns.Rankings.NEAR_ABOVE))
+    controls.rankingsNearLevel = Widgets.CreateCheckbox(nearRow, L["On"], function(checked)
+        ns.Rankings:SetNearLevel(checked)
+    end, false)
+    controls.rankingsNearLevel:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- The owner, 2026-12-03: Rankings with only the kills you made.
+    local mineRow = pages:Row("general", 2, L["My Data Only:"],
+        L["Rankings count only kills you made yourself."])
+    controls.rankingsMineOnly = Widgets.CreateCheckbox(mineRow, L["On"], function(checked)
+        ns.Rankings:SetMineOnly(checked)
+    end, false)
+    controls.rankingsMineOnly:SetPoint("TOPLEFT", CONTROL_X, -2)
 
     local _, statsButton = CommandRow(pages, "general", 2, L["Stats:"], nil, L["Open"], "charts")
     controls.statsTab = statsButton
@@ -878,6 +907,15 @@ function SettingsUI:BuildTallyPage()
         ns.db.keepPanel = checked
     end, false)
     controls.keepPanel:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- Grow Upward: the panel keeps its bottom edge and grows up (the owner
+    -- said build it as an option, 2026-11-30). Off unless ticked.
+    local growRow = pages:Row("tally", 1, L["Grow Upward:"],
+        L["Kills & Loot keeps its bottom edge where you put it and grows up."])
+    controls.trackerGrowUp = Widgets.CreateCheckbox(growRow, L["On"], function(checked)
+        ns.TrackerUI:SetGrowUp(checked)
+    end, false)
+    controls.trackerGrowUp:SetPoint("TOPLEFT", CONTROL_X, -2)
 
     local groupRow = pages:Row("tally", 1, L["Move in a Group:"],
         L["Moves the panel away from party and raid frames. Drag it while in a group to pick the spot."])
@@ -963,6 +1001,19 @@ function SettingsUI:BuildTallyPage()
         ns.SessionTimer:SetAutoPause(checked)
     end, true)
     controls.sessionTimerAutoPause:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- Run Recap: the card, a chat line or nothing (the owner said build it
+    -- from the mockup farmer-run-recap-choice, 2026-12-03).
+    local recapRow = pages:Row("tally", 1, L["Run Recap:"],
+        L["What you see when a run ends."])
+    local recapNames = { L["Card"], L["Chat Line"], L["Off"] }
+    controls.recapShow = Widgets.CreateChoice(recapRow, {
+        min = 1, max = 3, step = 1, value = 1,
+        format = function(index) return recapNames[index] end,
+        onChange = function(index) ns.RecapUI:SetMode(ns.RecapUI.MODES[index]) end,
+    })
+    ns.SettingsPages.FitStepper(controls.recapShow, recapNames)
+    controls.recapShow:SetPoint("TOPLEFT", CONTROL_X, -2)
 
     -- The mob you last looted, as the commands read it with no name. The
     -- chat-only lists stay typed commands (the owner, 2026-10-15).
@@ -1359,7 +1410,7 @@ function SettingsUI:BuildMapPage()
 
     -- Sparkles on the node you face (the owner asked 2026-10-13).
     local sparkleRow = pages:Row("map", 1, L["Sparkles:"],
-        L["Lights up the herb, ore, fishing school, chest, quest object or bobber in front of you."])
+        L["Lights up the herb, ore, fishing school, chest, quest object or bobber in front of you. Needs the game's Interact Key, which Farmer turns on for you."])
 
     controls.nodeSparkle = Widgets.CreateCheckbox(sparkleRow, L["On"], function(checked)
         ns.NodeSparkle:SetEnabled(checked)
@@ -1483,6 +1534,14 @@ function SettingsUI:BuildMapPage()
     controls.killTooltip = TooltipShiftStepper(killRow, "killCount",
         function() return ns.db.killTooltip ~= false end,
         function(on) ns.KillTooltip:SetEnabled(on) end)
+
+    -- How long this character takes to kill a mob (Logic/KillTime.lua,
+    -- 2026-12-03). No switch of its own: the timing is light.
+    local timeRow = pages:Row("map", 1, L["Kill Time:"],
+        L["Hover a mob to see how long you take to kill it."])
+    controls.killTime = TooltipShiftStepper(timeRow, "killTime",
+        function() return ns.db.killTimeTooltip ~= false end,
+        function(on) ns.KillTooltip:SetKillTimeEnabled(on) end)
 
     -- The three drops worth most a kill, under the count (2026-10-14).
     local dropsRow = pages:Row("map", 1, L["Best Drops:"],
@@ -1693,6 +1752,51 @@ function SettingsUI:BuildMapPage()
         if ns.ZoneBoard then ns.ZoneBoard:SetBanner(checked) end
     end, true)
     controls.zoneBoardBanner:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- Click a row to target its mob (UI/ZoneBoardTarget.lua; the owner
+    -- said build it, 2026-11-29). Target and skull on, ping off.
+    local targetRow = pages:Row("map", 2, L["Click to Target:"],
+        L["Clicking a mob on the Zone Board targets it, if it's close by."])
+    controls.zoneBoardTarget = Widgets.CreateCheckbox(targetRow, L["On"], function(checked)
+        if ns.ZoneBoardTarget then ns.ZoneBoardTarget:SetOn(checked) end
+        SettingsUI:Refresh()
+    end, true)
+    controls.zoneBoardTarget:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local skullRow = pages:Row("map", 2, L["Mark With a Skull:"],
+        L["Puts a skull over the mob you click."])
+    controls.zoneBoardSkull = Widgets.CreateCheckbox(skullRow, L["On"], function(checked)
+        if ns.ZoneBoardTarget then ns.ZoneBoardTarget:SetSkull(checked) end
+    end, true)
+    controls.zoneBoardSkull:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local pingRow = pages:Row("map", 2, L["Ping It:"],
+        L["Pings the mob you click. Your party sees the ping too."])
+    controls.zoneBoardPing = Widgets.CreateCheckbox(pingRow, L["On"], function(checked)
+        if ns.ZoneBoardTarget then ns.ZoneBoardTarget:SetPing(checked) end
+    end, false)
+    controls.zoneBoardPing:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    -- A sound and a "Next target:" line when a click finds the mob
+    -- (UI/ZoneBoardTarget.lua; the owner said build it, 2026-11-29).
+    -- Sound on, chat to the player alone unless picked.
+    local alertSoundRow = pages:Row("map", 2, L["Alert Sound:"],
+        L["Plays a short sound when a click targets a mob."])
+    controls.zoneBoardAlertSound = Widgets.CreateCheckbox(alertSoundRow, L["On"], function(checked)
+        if ns.ZoneBoardTarget then ns.ZoneBoardTarget:SetSound(checked) end
+    end, true)
+    controls.zoneBoardAlertSound:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local alertChatRow = pages:Row("map", 2, L["Alert in Chat:"],
+        L["Writes \"Next target:\" and the mob's name in chat when a click targets it."])
+    local chatNames = ns.ZoneBoardTarget.ChatNames()
+    controls.zoneBoardAlertChat = Widgets.CreateChoice(alertChatRow, {
+        min = 1, max = #ns.ZoneBoardTarget.CHATS, step = 1, value = ns.ZoneBoardTarget.ChatIndex(),
+        format = function(index) return chatNames[index] end,
+        onChange = function(index) ns.ZoneBoardTarget:SetChat(index) end,
+    })
+    ns.SettingsPages.FitStepper(controls.zoneBoardAlertChat, chatNames)
+    controls.zoneBoardAlertChat:SetPoint("TOPLEFT", CONTROL_X, -2)
 
     local leftOutRow = pages:Row("map", 2, L["Left Out:"], nil)
     local leftOut = Theme.CreateLabel(leftOutRow, "small", "muted")
@@ -1958,6 +2062,25 @@ function SettingsUI:Refresh()
         controls.zoneBoard:SetChecked(zoneOn)
         controls.zoneBoardBanner:SetChecked(ns.ZoneBoard.BannerOn())
         controls.zoneBoardBanner:SetDisabled(not zoneOn)
+        local target = ns.ZoneBoardTarget
+        if target and controls.zoneBoardTarget then
+            local targetOn = target.IsOn()
+            controls.zoneBoardTarget:SetChecked(targetOn)
+            controls.zoneBoardTarget:SetDisabled(not zoneOn)
+            controls.zoneBoardSkull:SetChecked(target.SkullOn())
+            controls.zoneBoardSkull:SetDisabled(not (zoneOn and targetOn))
+            controls.zoneBoardPing:SetChecked(target.PingOn())
+            controls.zoneBoardPing:SetDisabled(not (zoneOn and targetOn and target.CanPing()))
+            if controls.zoneBoardAlertSound then
+                controls.zoneBoardAlertSound:SetChecked(target.SoundOn())
+                controls.zoneBoardAlertSound:SetDisabled(not (zoneOn and targetOn))
+            end
+            local chat = controls.zoneBoardAlertChat
+            if chat then
+                chat:SetValue(target.ChatIndex(), true)
+                if chat.SetEnabled then chat:SetEnabled(zoneOn and targetOn) end
+            end
+        end
         if controls.zoneBoardShow and controls.zoneBoardShow.SetEnabled then
             controls.zoneBoardShow:SetEnabled(zoneOn)
         end
@@ -1992,7 +2115,7 @@ function SettingsUI:Refresh()
     end
     controls.lootBeaconHeight:SetValue(ns.NodeSparkle:LootHeight(), true)
     controls.lootBeaconWidth:SetValue(ns.NodeSparkle:LootWidth(), true)
-    for _, name in ipairs({ "itemTooltip", "itemTooltipCraft", "killTooltip", "killTooltipDrops" }) do
+    for _, name in ipairs({ "itemTooltip", "itemTooltipCraft", "killTooltip", "killTime", "killTooltipDrops" }) do
         local stepper = controls[name]
         stepper:SetValue(ns.TooltipShift:Mode(stepper.isOn(), stepper.shiftKey), true)
     end
@@ -2041,6 +2164,8 @@ function SettingsUI:Refresh()
     controls.rankingsOutside:SetChecked(db.rankingsOutside == true)
     controls.rankingsExclude:SetValue(ns.Rankings.Exclude())
     controls.rankingsVendorOnly:SetChecked(db.rankingsVendorOnly == true)
+    if controls.rankingsNearLevel then controls.rankingsNearLevel:SetChecked(db.rankingsNearLevel == true) end
+    if controls.rankingsMineOnly then controls.rankingsMineOnly:SetChecked(db.rankingsMineOnly == true) end
     controls.trashCan:SetChecked(db.trashCan ~= false)
     controls.openNote:SetChecked(db.openNote ~= false)
     controls.lootFeed:SetChecked(db.lootFeed == true)
@@ -2073,6 +2198,14 @@ function SettingsUI:Refresh()
     controls.sessionTimer:SetChecked(db.sessionTimer == true)
     controls.sessionTimerAutoPause:SetChecked(db.sessionTimerAutoPause ~= false)
     controls.sessionTimerAutoPause:SetDisabled(db.sessionTimer ~= true)
+    controls.trackerGrowUp:SetChecked(db.trackerGrowUp == true)
+    do
+        local mode = ns.RecapUI.Mode()
+        for index, value in ipairs(ns.RecapUI.MODES) do
+            if value == mode then controls.recapShow:SetValue(index, true) end
+        end
+    end
+    controls.searchNames:SetChecked(db.searchNames ~= false)
     controls.seeThrough:SetValue(db.trackerSeeThrough == true and ns.TrackerUI:SeeThroughLevel() or 0, true)
     controls.goalsSeeThrough:SetValue(ns.SeeThrough:Level("goals"), true)
     controls.goalSpotsSeeThrough:SetValue(ns.SeeThrough:Level("places"), true)

@@ -14,7 +14,9 @@
 --
 -- These are kept quiet, like the 100th kill: no Settings text or help line
 -- names them. They follow "Celebrate" (`trackerCelebrate`) and Window
--- effects, so a player who turned the fanfare off hears nothing new.
+-- effects, so a player who turned the fanfare off hears nothing new. The
+-- recap follows its own "Run Recap:" choice instead (UI/Recap.lua,
+-- RecapUI:Deliver), which starts on Off for that player.
 --
 -- Saved, account wide, never renamed:
 --   dropWaits[mob] = { n = your own kills of it since this was kept,
@@ -552,8 +554,8 @@ function Moments:CheckRecapNow()
     end
 
     self.run = nil
-    if Moments.On() and ns.RecapUI then
-        local ok, err = pcall(ns.RecapUI.Show, ns.RecapUI, summary, L["YOUR RUN"])
+    if ns.RecapUI then
+        local ok, err = pcall(ns.RecapUI.Deliver, ns.RecapUI, summary, L["YOUR RUN"])
         if not ok then ns.Debug("recap:", tostring(err)) end
     end
 end
@@ -581,8 +583,8 @@ function Moments:ShowLast()
     ns.db.lastRecap = nil
     local now, at = Clock(), Number(saved.at)
     if now and at and now - at > Moments.RECAP_KEEP then return end
-    if not (Moments.On() and ns.RecapUI) then return end
-    local ok, err = pcall(ns.RecapUI.Show, ns.RecapUI, saved, L["LAST TIME"])
+    if not ns.RecapUI then return end
+    local ok, err = pcall(ns.RecapUI.Deliver, ns.RecapUI, saved, L["LAST TIME"], true)
     if not ok then ns.Debug("recap:", tostring(err)) end
 end
 

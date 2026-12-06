@@ -28,9 +28,10 @@ local BAR_WIDTH = 46
 -- scrollbar. The same as the search tab's, so the two line up.
 local CHROME = 74
 
-local COLUMN_ORDER = { "rank", "mob", "worth", "basis", "best", "where", "level" }
-local BASE_WIDTH = { rank = 24, mob = 160, worth = 130, basis = 64, best = 130, where = 170, level = 46 }
-local MAX_WIDTH = { mob = 300, worth = 200, basis = 110, best = 240, where = 340 }
+-- KILL TIME (2026-12-03) is this character's own, from Logic/KillTime.lua.
+local COLUMN_ORDER = { "rank", "mob", "worth", "basis", "killTime", "best", "where", "level" }
+local BASE_WIDTH = { rank = 24, mob = 160, worth = 130, basis = 64, killTime = 70, best = 130, where = 170, level = 46 }
+local MAX_WIDTH = { mob = 300, worth = 200, basis = 110, killTime = 110, best = 240, where = 340 }
 
 local FILTERS = {
     { label = L["ALL"], group = false },
@@ -191,6 +192,40 @@ function RankingsUI:Build(frame)
     exclude:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     self.exclude = exclude
 
+    -- Only mobs near the character's level (the owner, 2026-11-23). Off
+    -- unless ticked; Rankings:SetNearLevel redraws. On Era it sits on the
+    -- second line, after Exclude Rarity.
+    local near = Widgets.CreateCheckbox(filters, L["Near my level"], function(checked)
+        ns.Rankings:SetNearLevel(checked)
+        if ns.SettingsUI then ns.SettingsUI:Refresh() end
+    end, ns.Rankings.NearLevel())
+    near:SetPoint("LEFT", exclude, "RIGHT", 12, 0)
+    near:HookScript("OnEnter", function(box)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(box, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetText(RankingsUI.NearTip(), 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    near:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    self.near = near
+
+    -- Only the kills you made yourself (the owner, 2026-12-03). Off unless
+    -- ticked; Rankings:SetMineOnly redraws. On Era it sits on the second
+    -- line, after Near my level.
+    local mine = Widgets.CreateCheckbox(filters, L["My data only"], function(checked)
+        ns.Rankings:SetMineOnly(checked)
+        if ns.SettingsUI then ns.SettingsUI:Refresh() end
+    end, ns.Rankings.MineOnly())
+    mine:SetPoint("LEFT", near, "RIGHT", 12, 0)
+    mine:HookScript("OnEnter", function(box)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(box, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetText(L["Rankings count only kills you made yourself."], 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    mine:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    self.mine = mine
+
     self.headOffset = offset
 
     -- Where the prices come from, on the right of the chips.
@@ -223,7 +258,7 @@ function RankingsUI:Build(frame)
 
     self.headings = {}
     for key, text in pairs({ rank = "#", mob = L["MOB"], worth = L["PER KILL"], basis = L["FROM"],
-        best = L["BEST DROP"], where = L["WHERE"], level = L["LEVEL"] }) do
+        killTime = L["KILL TIME"], best = L["BEST DROP"], where = L["WHERE"], level = L["LEVEL"] }) do
         -- "#" sits over the ranks' right edge; the sort arrow goes before it.
         local label = Theme.CreateLabel(panel, "tiny", "dim", key == "rank" and "RIGHT" or nil)
         label:SetText(text)
@@ -242,6 +277,7 @@ function RankingsUI:Build(frame)
         mob = L["Sort by mob name, A to Z."],
         worth = L["Sort by what a kill is worth, best first."],
         basis = L["Sort by how many you have killed, most first."],
+        killTime = L["Sort by how long a kill takes, fastest first."],
         best = L["Sort by the best drop's name, A to Z."],
         where = L["Sort by where it is, A to Z."],
         level = L["Sort by level, lowest first."],
@@ -482,15 +518,16 @@ end
 
 -- What each heading sorts by, and the ones that start lowest first: rank,
 -- names and level; worth and kills start with the biggest.
-RankingsUI.SORT_KEYS = { rank = true, mob = true, worth = true, basis = true, best = true,
+RankingsUI.SORT_KEYS = { rank = true, mob = true, worth = true, basis = true, killTime = true, best = true,
     where = true, level = true }
-RankingsUI.SORT_STARTS_LOW = { rank = true, mob = true, best = true, where = true, level = true }
+RankingsUI.SORT_STARTS_LOW = { rank = true, mob = true, killTime = true, best = true, where = true, level = true }
 
 local SORT_VALUE = {
     rank = function(entry) return entry.rank end,
     mob = function(entry) return entry.mob end,
     worth = function(entry) return entry.value end,
     basis = function(entry) return entry.kills end,
+    killTime = function(entry) return ns.KillTime and ns.KillTime:Seconds(entry.mob) end,
     best = function(entry) return entry.best and entry.best.name end,
     where = function(entry) return entry.where end,
     level = function(entry) return entry.minLevel end,
@@ -602,6 +639,7 @@ function RankingsUI:CreateRow(row)
 
     row.worth = Theme.CreateLabel(row, "small", "good")
     row.basis = Theme.CreateLabel(row, "small", "muted")
+    row.killTime = Theme.CreateLabel(row, "small", "text")
     row.best = Theme.CreateLabel(row, "small", "muted")
     row.where = Theme.CreateLabel(row, "small", "muted")
     row.level = Theme.CreateLabel(row, "small", "text", "CENTER")
@@ -696,17 +734,21 @@ function RankingsUI:PlaceRow(row)
     row.barFill:SetPoint("LEFT", columns.worth.x, 0)
     Place(row.worth, "worth", BAR_WIDTH + 6, columns.worth.w - BAR_WIDTH - 6)
     Place(row.basis, "basis")
+    Place(row.killTime, "killTime")
     Place(row.best, "best")
     Place(row.where, "where")
     Place(row.level, "level")
 end
 
-local CELLS = { "rank", "mob", "barTrack", "barFill", "worth", "basis", "best", "where", "level" }
+local CELLS = { "rank", "mob", "barTrack", "barFill", "worth", "basis", "killTime", "best", "where", "level" }
 
 --- The texts a mob's row shows, by column; shared by drawing and fitting.
 local function EntryTexts(data)
     local entry = data.entry
     local texts = { mob = ns.Tracker.ShowKey(entry.mob), where = entry.where or "", level = entry.level or "" }
+    -- Blank until this character has 5 clean fights with it.
+    local seconds = ns.KillTime and ns.KillTime:Seconds(entry.mob)
+    texts.killTime = seconds and ns.KillTime.Text(seconds) or ""
 
     if entry.group == "pending" then
         texts.worth = entry.unpriced and L["no prices yet"]
@@ -789,7 +831,7 @@ function RankingsUI:UpdateRow(row, data, index)
     local texts = EntryTexts(data)
     local measured = entry.group == "measured"
 
-    for _, key in ipairs({ "mob", "basis", "best", "where", "level" }) do
+    for _, key in ipairs({ "mob", "basis", "killTime", "best", "where", "level" }) do
         row[key]:SetText(texts[key])
         row[key]:Show()
     end
@@ -1197,13 +1239,16 @@ function RankingsUI:Rows(board, all)
         end
     end
 
+    -- With "Near my level" ticked an empty board means nothing is near.
+    local near = ns.Rankings.NearLevel() and ns.Rankings.PlayerLevel() and L["No mobs near your level yet."]
+
     if not wanted or wanted == "measured" then
-        Add("measured", L.Format("Nothing yet. Kill a mob %d times to rank it.",
+        Add("measured", near or L.Format("Nothing yet. Kill a mob %d times to rank it.",
             ns.Tracker.MIN_KILLS))
     end
 
     if not wanted or wanted == "estimate" then
-        Add("estimate", L["None of the usual drop rates has a price yet."])
+        Add("estimate", near or L["None of the usual drop rates has a price yet."])
     end
 
     if not wanted or wanted == "measured" then
@@ -1217,6 +1262,43 @@ function RankingsUI:Rows(board, all)
     return rows
 end
 
+-- How wide each text on the board is, kept for the session: fitting the
+-- columns measures six texts a row on a board of hundreds of rows, most of
+-- them the same from one draw to the next. A width of 0 is asked again
+-- (the font may not have been ready), and the table starts over when full.
+local smallWidths, smallCount = {}, 0
+local WIDTHS_KEPT = 6000
+
+local function SmallWidth(text)
+    if type(text) ~= "string" or text == "" then return 0 end
+    local known = smallWidths[text]
+    if known then return known end
+    local width = Theme.TextWidth("small", text)
+    if width > 0 then
+        if smallCount >= WIDTHS_KEPT then smallWidths, smallCount = {}, 0 end
+        smallWidths[text] = width
+        smallCount = smallCount + 1
+    end
+    return width
+end
+
+--- Widen `mobs` (a width by column) to fit one mob's row. The board
+--- built over frames measures each mob as it is added (Render), so the
+--- draw at the end has no texts left to measure but the ranks.
+function RankingsUI.Measure(mobs, entry)
+    local texts = EntryTexts({ entry = entry })
+    for _, key in ipairs({ "mob", "basis", "killTime", "best", "where" }) do
+        mobs[key] = math.max(mobs[key] or 0, SmallWidth(texts[key]) + 8)
+    end
+    if texts.worth then
+        mobs.worth = math.max(mobs.worth or 0, SmallWidth(texts.worth) + BAR_WIDTH + 12)
+    end
+    -- A long board's ranks run to three figures: "100" was cut off.
+    if entry.rank then
+        mobs.rank = math.max(mobs.rank or 0, SmallWidth(tostring(entry.rank)) + 8)
+    end
+end
+
 --- Widen the columns to fit these rows, and return the window width they want.
 --- All, Measured and Estimates are measured on the whole board, so a
 --- column stays put when the chip changes (2026-10-22: From, Best drop and
@@ -1227,23 +1309,23 @@ function RankingsUI:FitColumns(rows)
     local widths = {}
     for key, w in pairs(BASE_WIDTH) do widths[key] = w end
 
+    -- The mobs' rows are the board's, whatever the chip or the order, so
+    -- they are measured once a board.
+    local fitted = self.fitted
+    local mobs = fitted and self.board and fitted.board == self.board and fitted.widths
+    if not mobs then
+        mobs = {}
+        for _, row in ipairs(rows) do
+            if row.type == "mob" then RankingsUI.Measure(mobs, row.entry) end
+        end
+        if self.board then self.fitted = { board = self.board, widths = mobs } end
+    end
+    for key, w in pairs(mobs) do widths[key] = math.max(widths[key], w) end
+
     for _, row in ipairs(rows) do
-        if row.type == "mob" then
-            local texts = EntryTexts(row)
-            for _, key in ipairs({ "mob", "basis", "best", "where" }) do
-                widths[key] = math.max(widths[key], Theme.TextWidth("small", texts[key]) + 8)
-            end
-            if texts.worth then
-                widths.worth = math.max(widths.worth,
-                    Theme.TextWidth("small", texts.worth) + BAR_WIDTH + 12)
-            end
-            -- A long board's ranks run to three figures: "100" was cut off.
-            if texts.rank then
-                widths.rank = math.max(widths.rank, Theme.TextWidth("small", texts.rank) + 8)
-            end
-        elseif row.type == "band" or row.type == "rare" then
-            widths.mob = math.max(widths.mob, Theme.TextWidth("small", row.label) + 8)
-            widths.worth = math.max(widths.worth, Theme.TextWidth("small", row.text) + BAR_WIDTH + 12)
+        if row.type == "band" or row.type == "rare" then
+            widths.mob = math.max(widths.mob, SmallWidth(row.label) + 8)
+            widths.worth = math.max(widths.worth, SmallWidth(row.text) + BAR_WIDTH + 12)
         end
     end
 
@@ -1345,14 +1427,24 @@ function RankingsUI:FitWorldColumns(rows)
     return want
 end
 
---- How wide the window must be for the top row: the chips, the tick box
---- and the price note beside them, clear of the Settings button. German
---- runs longer, and the note would end in "..." otherwise.
+--- How wide the window must be for the top rows: the chips with the price
+--- note beside them, and under them the tick boxes, clear of the Settings
+--- button. German runs longer, and the note would end in "..." otherwise.
+--- The tick boxes have a row of their own (2026-11-15), so only the chips
+--- share a row with the note.
 function RankingsUI:HeadWidth()
     local button = ns.UI and ns.UI.settingsButton
     local right = (button and button:GetWidth() or 0) + 8 + PADDING
-    return (ns.UI.HEAD_LEFT or PADDING) + (self.headOffset or 0) + 8
-        + Theme.TextWidth("small", self:PriceText()) + 6 + right
+    local chips = (self.chipsEnd or self.headOffset or 0) + 8
+        + Theme.TextWidth("small", self:PriceText()) + 6
+    local ticks = self.ticksEnd or 0
+    return (ns.UI.HEAD_LEFT or PADDING) + math.max(chips, ticks) + right
+end
+
+--- The "Near my level" hover, with the band's numbers.
+function RankingsUI.NearTip()
+    return L.Format("Rankings show only mobs from %d levels below you to %d above.",
+        ns.Rankings.NEAR_BELOW, ns.Rankings.NEAR_ABOVE)
 end
 
 function RankingsUI:PriceText()
@@ -1429,32 +1521,79 @@ function RankingsUI:ShowWorld()
     if world then self:FillTiles(world) end
 end
 
---- Rebuild the board and draw it. Returns the window width it wants.
-function RankingsUI:Render(arrive)
-    if not self.view then return end
-
-    for _, chip in ipairs(self.chips) do
-        chip:SetSelected(chip:GetFilterKind() == self.group)
+--- Are two values the same all the way down? Tables are walked, a few
+--- levels deep at most.
+local function Same(a, b, depth)
+    if a == b then return true end
+    if type(a) ~= "table" or type(b) ~= "table" or depth <= 0 then return false end
+    for key, value in pairs(a) do
+        if not Same(value, b[key], depth - 1) then return false end
     end
-    if self.outside then self.outside:SetChecked(ns.Rankings.OutsideOnly()) end
-    if self.exclude then self.exclude:SetValue(ns.Rankings.Exclude()) end
-    if self.vendor then self.vendor:SetChecked(ns.Rankings.VendorOnly()) end
+    for key in pairs(b) do
+        if a[key] == nil then return false end
+    end
+    return true
+end
 
-    self:ShowWorld()
-    local board = ns.Rankings:Build()
+--- Do two mobs' entries show the same? The numbers on the row, and what
+--- its hover lists by how many drops are priced and what the best is.
+local function SameEntry(a, b)
+    for key, value in pairs(a) do
+        if type(value) ~= "table" and value ~= b[key] then return false end
+    end
+    for key, value in pairs(b) do
+        if type(value) ~= "table" and a[key] == nil then return false end
+    end
+    if a.spot ~= b.spot then return false end
+    local was, now = a.details, b.details
+    if (was == nil) ~= (now == nil) then return false end
+    if was then
+        if was.basis ~= now.basis or was.coin ~= now.coin or was.kills ~= now.kills
+            or #was.priced ~= #now.priced or #was.unpriced ~= #now.unpriced then
+            return false
+        end
+        local best, other = was.priced[1], now.priced[1]
+        if best and (best.name ~= other.name or best.perKill ~= other.perKill
+            or best.unit ~= other.unit or best.from ~= other.from) then
+            return false
+        end
+    end
+    return true
+end
+
+--- Would these rows draw the same list as those? Every row in the same
+--- place with the same numbers.
+function RankingsUI.SameRows(old, new)
+    if type(old) ~= "table" or type(new) ~= "table" or #old ~= #new then return false end
+    for index, row in ipairs(old) do
+        local other = new[index]
+        if row.type ~= other.type then return false end
+        if row.type == "mob" then
+            if row.top ~= other.top or not SameEntry(row.entry, other.entry) then return false end
+        elseif not Same(row, other, 3) then
+            return false
+        end
+    end
+    return true
+end
+
+--- Draw `board`. Returns the window width it wants.
+function RankingsUI:Draw(board, rows)
     self.board = board
-    local rows = self:Rows(board)
+    rows = rows or self:Rows(board)
 
     local width = math.max(self:FitColumns(rows), self:HeadWidth())
 
     -- The board comes in row by row when the tab is opened or the filter
     -- changes; a kill that redraws it while you look just redraws.
-    local fresh = arrive or self.shownGroup ~= self.group
+    local fresh = self.wantArrive or self.shownGroup ~= self.group
+    self.wantArrive = nil
     self.shownGroup = self.group
     self.arriving = fresh
     -- A redraw after a kill keeps your place on the board.
     self.list:SetData(rows, not fresh)
     self.arriving = false
+    self.drawn = true
     if fresh then self.list:Arrive() end
     self.summary:SetText(self:PriceText())
 
@@ -1464,12 +1603,84 @@ function RankingsUI:Render(arrive)
     return width
 end
 
+--- Rebuild the board and draw it. The board is built a slice a frame
+--- (Rankings:BuildSoon), so opening the tab never holds the game: the
+--- board from last time is drawn at once and the new one takes its place
+--- when it is ready, if anything on it changed.
+function RankingsUI:Render(arrive)
+    if not self.view then return end
+
+    for _, chip in ipairs(self.chips) do
+        chip:SetSelected(chip:GetFilterKind() == self.group)
+    end
+    if self.outside then self.outside:SetChecked(ns.Rankings.OutsideOnly()) end
+    if self.exclude then self.exclude:SetValue(ns.Rankings.Exclude()) end
+    if self.vendor then self.vendor:SetChecked(ns.Rankings.VendorOnly()) end
+    if self.near then self.near:SetChecked(ns.Rankings.NearLevel()) end
+    if self.mine then self.mine:SetChecked(ns.Rankings.MineOnly()) end
+
+    self:ShowWorld()
+    if arrive then self.wantArrive = true end
+
+    -- Opening the tab or picking a chip answers at once with the board
+    -- already built.
+    if self.board and (arrive or self.shownGroup ~= self.group) then
+        self:Draw(self.board)
+    end
+
+    self.summary:SetText(self:PriceText())
+
+    local mobs = {}
+    ns.Rankings:BuildSoon(function(board)
+        local self = RankingsUI
+        -- The ranks are known only now; the rest was measured on the way.
+        for _, group in ipairs({ "measured", "estimate" }) do
+            for _, entry in ipairs(board[group]) do
+                mobs.rank = math.max(mobs.rank or 0, SmallWidth(tostring(entry.rank)) + 8)
+            end
+        end
+        local fitted = { board = board, widths = mobs }
+        -- Built while another tab was up: kept for the next time this one
+        -- opens.
+        if self.view.IsShown and not self.view:IsShown() then
+            self.board = board
+            self.fitted = fitted
+            return
+        end
+        -- Nothing moved: what is drawn stays, and its bars finish growing.
+        local rows = self:Rows(board)
+        if self.drawn and not self.wantArrive and self.shownGroup == self.group
+            and RankingsUI.SameRows(self.list.data, rows) then
+            -- The screen or the window's scale may have: the columns are
+            -- fitted again, and drawn again only if one moved.
+            local columns, world = self.columns, self.worldColumns
+            self:FitColumns(self.list.data)
+            if self.columns ~= columns or not Same(self.worldColumns, world, 3) then
+                self.list:Refresh()
+            end
+            if ns.UI and ns.UI.frame and ns.UI.tab == "rankings" then ns.UI:ApplySize() end
+            return
+        end
+        self.fitted = fitted
+        self:Draw(board, rows)
+    end, function(entry) RankingsUI.Measure(mobs, entry) end)
+end
+
 -- "Hide skinning" moved: leather counts toward a kill's worth or not.
 ns.DB.hideWatchers.rankings = function() RankingsUI:Refresh() end
 
--- An item's rarity came in late: the rows on screen take its colour.
+-- An item's rarity came in late: the rows on screen take its colour. With
+-- Exclude Rarity on, a drop that was kept while its rarity was unknown may
+-- now be left out, so the board is ranked again and the rank-up order with
+-- it (the owner, 2026-11-24: greens stayed as Best Drop until the
+-- drop-down was changed once).
 ns.Util.OnRarity("rankings", function()
     local self = RankingsUI
+    if ns.Rankings.EXCLUDE_FROM[ns.Rankings.Exclude()] then
+        ns.Rankings.outsideVersion = ns.Rankings.outsideVersion + 1
+        self:Refresh()
+        return
+    end
     if self.view and self.view:IsShown() and self.list and ns.UI.frame and ns.UI.frame:IsShown() then
         self.list:Refresh()
     end

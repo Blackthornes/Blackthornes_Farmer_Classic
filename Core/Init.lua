@@ -447,6 +447,7 @@ local DEFAULTS = {
     trackerY = -190,
     -- In a party or raid, step aside from the group frames.
     trackerDodgeGroup = true,
+    trackerGrowUp = false,
 
     -- Markers where herbs and ore were gathered, on the world map and the
     -- minimap. Each can be turned off on its own.
@@ -489,6 +490,9 @@ local DEFAULTS = {
     -- The three drops worth most a kill under that count (the owner asked
     -- 2026-10-14). Never rename it.
     killTooltipDrops = true,
+    -- How long this character takes to kill a mob, on its tooltip
+    -- (Logic/KillTime.lua; the owner said build it 2026-12-03). Never rename it.
+    killTimeTooltip = true,
     questMobCount = true,
     questMobCountSide = "right",
     questMobCountMine = false,       -- only your own quests, not the group's

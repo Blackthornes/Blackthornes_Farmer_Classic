@@ -197,6 +197,15 @@ function KillGoal.Counts(goal, mobName)
     return type(mobName) == "string" and mobName:lower() == goal.mob:lower()
 end
 
+--- Your share of a group's coin (from Tracker:OnMoneyChat), for the goal
+--- that counts `mobName`, the corpse looted last.
+function KillGoal:Coin(copper, mobName)
+    copper = tonumber(copper) or 0
+    local goal = self:Current()
+    if copper <= 0 or not goal or goal.done or not KillGoal.Counts(goal, mobName) then return end
+    goal.copper = (tonumber(goal.copper) or 0) + copper
+end
+
 --- A corpse looted (from Tracker:Record). `corpse` is the tracker's own
 --- table for it, `newKill` true on the first window, `given` the items it
 --- gave that are yours, `copper` its coin and `haul` the rest of an area

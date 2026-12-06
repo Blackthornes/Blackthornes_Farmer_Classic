@@ -312,6 +312,19 @@ feeds one.
 - Add Lure: Forever greys a lure by its own skill line; Era's fishing bar is
   older and was left as it is.
 
+## Changes taken 2026-12-06
+
+- Classic has no Restore Defaults, so no Settings list of keys; new
+  settings are tick boxes (`Widgets.CreateCheckbox`) and drop-downs
+  (`Widgets.CreateChoice`) where Forever uses switches and pick bars.
+- Names As You Type and My Data Only sit on the General page, Kill Time on
+  the Map page, Grow Upward is a tick box, and Run Recap is a drop-down
+  with no Stays choice (Classic's recap has none).
+- The Zone Board stays off unless ticked; its click to target, skull, ping,
+  alert sound and Alert in Chat rows sit in the Map page's second column.
+- Classic's `UI/FoldWindow.lua` has no `Refresh`, so the folded Zone Board
+  calls it only where it exists.
+
 ## The way there card keeps Era's look
 
 Forever's newer travel steps came over (2026-12-06), but Era keeps its

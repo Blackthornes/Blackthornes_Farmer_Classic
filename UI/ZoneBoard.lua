@@ -190,6 +190,8 @@ function ZoneBoardUI:MakeRow(index)
     end)
     row:SetScript("OnEnter", function(self) self.hover = true; ZoneBoardUI.Stripe(self) end)
     row:SetScript("OnLeave", function(self) self.hover = nil; ZoneBoardUI.Stripe(self) end)
+    -- Click to target (UI/ZoneBoardTarget.lua) lays its button over the row.
+    if ns.ZoneBoardTarget then ns.ZoneBoardTarget:Watch(row) end
     row:Hide()
     self.rows[index] = row
     return row
@@ -347,7 +349,10 @@ function ZoneBoardUI:Build()
         ZoneBoardUI:Scroll(delta > 0 and -1 or 1)
     end)
     frame:SetScript("OnShow", function() ZoneBoardUI:Watch(true) end)
-    frame:SetScript("OnHide", function() ZoneBoardUI:Watch(false) end)
+    frame:SetScript("OnHide", function()
+        ZoneBoardUI:Watch(false)
+        if ns.ZoneBoardTarget then ns.ZoneBoardTarget:Disarm() end
+    end)
 
     if ns.SeeThrough then ns.SeeThrough:Attach("zoneboard", frame) end
     if ns.SharedWindow and ns.SharedWindow.KeepSpot then ns.SharedWindow.KeepSpot(frame, self.SPOT_KEY) end
@@ -633,7 +638,8 @@ function ZoneBoardUI:Draw()
         -- Folded: the title is all that shows.
         local target = board:Hunting() and board:Target() or nil
         if plate and plate.SetTitle then plate:SetTitle(ZoneBoardUI.FoldTitle(zone, target)) end
-        ns.FoldWindow:Refresh(frame)
+        if ns.FoldWindow.Refresh then ns.FoldWindow:Refresh(frame) end
+        if ns.ZoneBoardTarget then ns.ZoneBoardTarget:Follow() end
         return
     end
     if plate and plate.SetTitle then plate:SetTitle(ZoneBoardUI.Title(zone)) end
@@ -769,6 +775,8 @@ function ZoneBoardUI:Draw()
     local footH = math.max(14, math.ceil(self.foot:GetStringHeight() or 0))
     frame:SetHeight(y + footH + pad)
     self.ticksSince = 0
+    -- The row under the click-to-target button may show another mob now.
+    if ns.ZoneBoardTarget then ns.ZoneBoardTarget:Follow() end
 end
 
 --- A kill moved one mob's count: only its row changes.
@@ -925,6 +933,7 @@ function ZoneBoardUI:Show()
     if not Board().IsOn() then return false end
     self:Build()
     self.frame:Show()
+    if Board().Freshen then Board():Freshen() end
     Board():List()
     self:Draw()
     return true

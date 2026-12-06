@@ -115,7 +115,7 @@ TrackerFX.TAKEOVER = TAKEOVER
 
 -- Kill milestones between the 100th and the 1000th (2026-10-15): hearts
 -- floating up the panel at 200, the Slayer sweep across the screen at 500
--- and the screen's edge flickering red at a beast's 666th.
+-- and the screen's edge flickering red at a mob's 666th.
 local HEARTS = 14
 local HEART_ART = ([[Interface\AddOns\%s\Media\Frame\Heart]]):format(ADDON or "Blackthornes_Farmer")
 local HEART_RISE = 2.2
@@ -162,7 +162,7 @@ local VOICE_QUALITY = 3
 -- for a goal reached (the owner picked both, 2026-10-12), and Whitemane's
 -- "Arise, my champion!" for a mob's 100th kill (2026-10-13). Each waits
 -- VOICE_GAP seconds before it can play again, so it stays a treat.
--- A beast's 666th kill gets a low, dark laugh (2026-10-15).
+-- A mob's 666th kill gets a low, dark laugh (2026-10-15).
 TrackerFX.VOICE = { drop = 550785, goal = 558132, champion = 551838, bane = 558795,
     beast = 542595 }
 local VOICE_GAP = 180
@@ -1095,7 +1095,7 @@ function TrackerFX:Unlocked(info)
 
     -- The 1000th takes the whole screen, panel or no panel, and needs no
     -- banner of its own on the panel.
-    -- A beast's 666th: no banner, only the screen's edge, panel or none.
+    -- A mob's 666th: no banner, only the screen's edge, panel or none.
     if info.beast then
         if level == "full" then self:RedEdge() end
         return
@@ -1298,7 +1298,7 @@ function TrackerFX:SparkBurst()
         stop = function() burst:Hide() end })
 end
 
---- A beast's 666th kill: the edges of the screen flicker red for a moment.
+--- A mob's 666th kill: the edges of the screen flicker red for a moment.
 --- Its own frame over everything, taking no mouse.
 function TrackerFX:RedEdge()
     local edge = self.edge
@@ -1537,6 +1537,9 @@ function TrackerFX.Plural(name)
     if type(name) ~= "string" or name == "" then return "" end
     if not (Util.EnglishClient and Util.EnglishClient()) then return name end
     if name:find("[^aeiou]y$") then return name:sub(1, -2) .. "ies" end
+    -- A shaman, a human and a talisman are not men: they take a plain "s".
+    local low = name:lower()
+    if low:find("shaman$") or low:find("human$") or low:find("talisman$") then return name .. "s" end
     if name:find("man$") then return name:sub(1, -4) .. "men" end
     if name:find("fe$") then return name:sub(1, -3) .. "ves" end
     if name:find("[^f]f$") then return name:sub(1, -2) .. "ves" end

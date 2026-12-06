@@ -134,8 +134,9 @@ local function SlotID(slot, name)
 end
 
 --- One slot of the open loot window: { coin } or { name, id, icon, count },
---- or nil for an empty, locked or unreadable one.
-function LootFeed.ReadSlot(slot)
+--- or nil for an empty, locked or unreadable one. `anyLock` takes a locked
+--- slot too (in a group, where the game's line says whose it is).
+function LootFeed.ReadSlot(slot, anyLock)
     local ok, icon, name, quantity, _, _, locked = pcall(GetLootSlotInfo, slot)
     local text = ok and Readable(name) or nil
     if not text then return nil end
@@ -145,7 +146,7 @@ function LootFeed.ReadSlot(slot)
         local copper = ns.Tracker and ns.Tracker.CoinCopper and ns.Tracker.CoinCopper(text)
         return copper and copper > 0 and { coin = copper } or nil
     end
-    if IsTrue(locked) then return nil end
+    if IsTrue(locked) and not anyLock then return nil end
     -- The hide list: things the player never wants to see.
     local okHidden, hidden = pcall(ns.DB.IsHiddenItem, ns.DB, text)
     if okHidden and hidden then return nil end
@@ -159,7 +160,20 @@ function LootFeed.ReadSlot(slot)
     return { name = text, id = id, link = link, icon = shown, count = ReadableNumber(quantity) or 1 }
 end
 
---- Read the window's slots, to show each as it is taken.
+--- In a party or raid? Then the window shows what dropped, not what you
+--- got (a boss's rolled loot all showed as yours, 2026-11-28).
+local function Grouped()
+    return ns.Tracker and ns.Tracker.InGroup and ns.Tracker.InGroup() or false
+end
+
+--- How long an item a window showed in a group waits for its line (a roll
+--- can take a while), as the kill tally waits.
+LootFeed.WAIT_FOR = 300
+LootFeed.seen = {}
+
+--- Read the window's slots, to show each as it is taken. In a group each
+--- item waits instead for the game's "You receive loot" line (OnLootLine),
+--- and coin for your share (OnMoneyLine).
 function LootFeed:ReadWindow()
     self.pending = {}
     if not self:Enabled() or type(GetNumLootItems) ~= "function" then return end
@@ -167,9 +181,15 @@ function LootFeed:ReadWindow()
     count = ok and ReadableNumber(count) or nil
     if not count then return end
 
+    local grouped = Grouped()
     for slot = 1, count do
-        local entry = LootFeed.ReadSlot(slot)
-        if entry then
+        local entry = LootFeed.ReadSlot(slot, grouped)
+        if entry and grouped then
+            if entry.name then
+                entry.seenAt = Now()
+                self.seen[entry.name] = entry
+            end
+        elseif entry then
             if self.slotEvent then
                 self.pending[slot] = entry
             else
@@ -177,6 +197,25 @@ function LootFeed:ReadWindow()
             end
         end
     end
+end
+
+--- Grouped, a chat loot line: an item a window showed is yours now.
+function LootFeed:OnLootLine(message)
+    if not self:Enabled() or not Grouped() or not ns.Tracker then return false end
+    local name, count = ns.Tracker.ParseLootLine(message)
+    local entry = name and self.seen[name]
+    if not entry or Now() - (entry.seenAt or 0) > LootFeed.WAIT_FOR then return false end
+    self:Add({ name = entry.name, id = entry.id, link = entry.link, icon = entry.icon, count = count or 1 })
+    return true
+end
+
+--- Grouped, a chat money line: your share goes to the foot.
+function LootFeed:OnMoneyLine(message)
+    if not self:Enabled() or not Grouped() or not ns.Tracker then return false end
+    local copper = ns.Tracker.ParseMoneyLine(message)
+    if not copper then return false end
+    self:Add({ coin = copper })
+    return true
 end
 
 --- A slot was taken: it goes in the feed.
@@ -585,6 +624,14 @@ LootFeed.slotEvent = ns.RegisterEvent(LootFeed, "LOOT_SLOT_CLEARED", function(se
     self:SlotTaken(slot)
 end)
 ns.RegisterEvent(LootFeed, "LOOT_CLOSED", function(self) self.pending = {} end)
+ns.RegisterEvent(LootFeed, "CHAT_MSG_LOOT", function(self, _, message)
+    local ok, err = pcall(self.OnLootLine, self, message)
+    if not ok then ns.Debug("loot feed line:", tostring(err)) end
+end)
+ns.RegisterEvent(LootFeed, "CHAT_MSG_MONEY", function(self, _, message)
+    local ok, err = pcall(self.OnMoneyLine, self, message)
+    if not ok then ns.Debug("loot feed money:", tostring(err)) end
+end)
 
 local function Command(rest)
     local word = (rest or ""):lower():match("^(%a*)")

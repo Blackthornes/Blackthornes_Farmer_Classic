@@ -64,6 +64,7 @@ Logic\SessionTimer.lua
 Logic\Session.lua
 Logic\XP.lua
 Logic\Stats.lua
+Logic\KillTime.lua
 Logic\KillGoal.lua
 Logic\Moments.lua
 Logic\Butler.lua
@@ -123,10 +124,12 @@ UI\Grinding.lua
 UI\GatherToCap.lua
 UI\ZoneBoard.lua
 UI\ZoneBoardFX.lua
+UI\ZoneBoardTarget.lua
 UI\GatherRoute.lua
 UI\RouteWindow.lua
 UI\Stats.lua
 UI\SavedFarms.lua
+UI\SearchSuggest.lua
 UI\MapMarkers.lua
 UI\Heat.lua
 UI\GrindPins.lua

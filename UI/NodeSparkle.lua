@@ -43,6 +43,9 @@
 -- game's Interact Key unticked, a player's report, 2026-11-05) is theirs:
 -- Farmer notes it in `nodeSparkleCVarsLeft` (never rename it) and never sets
 -- it again, until the player ticks the sparkles box again.
+-- At logout they all go back as the player had them, and the next login
+-- turns them on again (NodeSparkle:RestoreForLogout), so a game started
+-- with Farmer turned off keeps none of them.
 --
 -- A node is a herb or ore the data knows (a herb's own name, a vein's
 -- source name), the client's name for that herb, or any node the player
@@ -452,8 +455,9 @@ end
 --- Turn on the game settings the sparkle needs, keeping what each was.
 --- Out of combat only; in a fight it waits for the fight to end. A setting
 --- Farmer turned on that is now lower again was turned back by the
---- player: it is left as they have it, now and later.
-function NodeSparkle:ApplySettings()
+--- player: it is left as they have it, now and later. With `fromGame`,
+--- the game loaded its own copy over them (at login): set them again.
+function NodeSparkle:ApplySettings(fromGame)
     if not ns.db or not self:Active() then return false end
     if InCombat() then
         self.applyAfterCombat = true
@@ -468,7 +472,7 @@ function NodeSparkle:ApplySettings()
         local low = now ~= nil and (tonumber(now) or 0) < cvar.atLeast
         if left[name] then
             -- The player's choice: never set again.
-        elseif low and saved[name] ~= nil and not cvar.moves then
+        elseif low and saved[name] ~= nil and not cvar.moves and not fromGame then
             left[name] = true
             saved[name] = nil
         elseif low then
@@ -507,6 +511,55 @@ function NodeSparkle:RestoreSettings()
     for name, value in pairs(saved) do
         if self.SetCVar(name, value) then saved[name] = nil end
     end
+    return true
+end
+
+--- At logout, put the game's settings back as the player had them, so a
+--- game started with Farmer turned off shows no health bars over NPCs up
+--- close (the owner's report, 2026-11-26). The box stays ticked and the
+--- next login turns them on again. A setting the player turned back this
+--- session is noted as theirs first, and left as they have it.
+function NodeSparkle:RestoreForLogout()
+    local db = ns.db
+    if not db or InCombat() then return false end
+    local saved = db.nodeSparkleCVars
+    if type(saved) ~= "table" or next(saved) == nil then return true end
+    local left = Left()
+    for _, cvar in ipairs(self.CVARS) do
+        local name = cvar.name
+        local now = self.GetCVar(name)
+        if saved[name] ~= nil and not cvar.moves and now ~= nil
+            and (tonumber(now) or 0) < cvar.atLeast then
+            left[name] = true
+            saved[name] = nil
+        end
+    end
+    return self:RestoreSettings()
+end
+
+-- At login the game loads its own copy of its settings, which can come
+-- after Farmer turned them on (VARIABLES_LOADED may follow
+-- PLAYER_ENTERING_WORLD). Since logout puts them back, that copy holds the
+-- player's own, so the sparkles stayed off until the box was ticked off and
+-- on (players' reports, 2026-11-28). They are set again when the game says
+-- it loaded them, and once more LOGIN_AGAIN seconds after login.
+NodeSparkle.LOGIN_AGAIN = 5
+
+function NodeSparkle:SettingsLoaded()
+    if not ns.db or not self:Active() then return false end
+    local ok = pcall(self.ApplySettings, self, true)
+    self:SafeRefresh()
+    return ok
+end
+
+--- Saves from 1.36.0 and 1.37.0 may hold settings that login fault marked
+--- as turned back by the player. Cleared once (`nodeSparkleLeftCleared`,
+--- never rename it), so the sparkles come back without a toggle.
+function NodeSparkle:ClearOldLeft()
+    local db = ns.db
+    if not db or db.nodeSparkleLeftCleared then return false end
+    db.nodeSparkleLeftCleared = true
+    db.nodeSparkleCVarsLeft = nil
     return true
 end
 
@@ -571,7 +624,9 @@ end
 
 --- Is this channel the Fishing spell? By its ID, else by its name.
 function NodeSparkle.IsFishingCast(spellID)
-    if type(spellID) == "number" and NodeSparkle.FISHING_SPELLS[spellID] then return true end
+    -- Read before it is used as a key: a dungeon can hand out a hidden one.
+    spellID = ns.Harvest and ns.Harvest.ReadableNumber(spellID) or nil
+    if spellID and NodeSparkle.FISHING_SPELLS[spellID] then return true end
     if type(UnitChannelInfo) ~= "function" then return false end
     local ok, name = pcall(UnitChannelInfo, "player")
     name = ok and Readable(name) or nil
@@ -1893,6 +1948,29 @@ function NodeSparkle:SafeRefresh()
     return outcome
 end
 
+--- A nameplate came into view. A pack brings many in one frame: the first
+--- is looked at at once, so nothing flashes, and the rest share one more
+--- look on the next frame rather than one each.
+function NodeSparkle:OnPlateAdded()
+    if self.plateLookSoon then
+        self.plateLookAgain = true
+        return
+    end
+    -- With no timer to wait on, every plate looks for itself as before.
+    if not (type(C_Timer) == "table" and type(C_Timer.After) == "function") then
+        return self:SafeRefresh()
+    end
+    self.plateLookSoon = true
+    self:SafeRefresh()
+    After(0, function()
+        NodeSparkle.plateLookSoon = nil
+        if NodeSparkle.plateLookAgain then
+            NodeSparkle.plateLookAgain = nil
+            NodeSparkle:SafeRefresh()
+        end
+    end)
+end
+
 function NodeSparkle:OnPlateRemoved(unit)
     if not self.shownOn then return end
     local plates = _G.C_NamePlate
@@ -1907,7 +1985,7 @@ end
 
 function NodeSparkle:OnEnable()
     ns.RegisterEvent(self, "PLAYER_SOFT_INTERACT_CHANGED", function() NodeSparkle:SafeRefresh() end)
-    ns.RegisterEvent(self, "NAME_PLATE_UNIT_ADDED", function() NodeSparkle:SafeRefresh() end)
+    ns.RegisterEvent(self, "NAME_PLATE_UNIT_ADDED", function() NodeSparkle:OnPlateAdded() end)
     ns.RegisterEvent(self, "NAME_PLATE_UNIT_REMOVED", function(_, _, unit) NodeSparkle:OnPlateRemoved(unit) end)
     ns.RegisterEvent(self, "QUEST_LOG_UPDATE", function() NodeSparkle:QuestLogChanged() end)
     -- A fight: everything kept out of sight comes back first, while the
@@ -1927,11 +2005,15 @@ function NodeSparkle:OnEnable()
     ns.RegisterEvent(self, "CVAR_UPDATE", function(_, _, name)
         if name == "GamePadEnable" then NodeSparkle:SafeRefresh() end
     end)
-    ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function()
+    ns.RegisterEvent(self, "PLAYER_LOGOUT", function() pcall(NodeSparkle.RestoreForLogout, NodeSparkle) end)
+    ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function(_, _, isLogin)
         -- A cast the game closed on keeps a raised reach: put it back first.
         if not NodeSparkle.fishing then NodeSparkle:LowerReach() end
         if NodeSparkle:Active() then NodeSparkle:ApplySettings() end
+        if isLogin then After(NodeSparkle.LOGIN_AGAIN, function() NodeSparkle:SettingsLoaded() end) end
     end)
+    ns.RegisterEvent(self, "VARIABLES_LOADED", function() NodeSparkle:SettingsLoaded() end)
+    pcall(self.ClearOldLeft, self)
     -- A body looted keeps the interact key on it: look again once the
     -- game has marked it empty, so the beacon goes (or the skinning
     -- sparkle takes over).

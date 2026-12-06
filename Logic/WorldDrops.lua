@@ -78,6 +78,7 @@ end
 
 function WorldDrops.ForgetGear()
     gear = {}
+    WorldDrops.shippedKept = nil
 end
 
 --- An item's quality, 0 to 5, from its loot link's colour, else the client.
@@ -221,6 +222,17 @@ function WorldDrops:Shipped()
     local bands = {}
     if type(data) ~= "table" then return bands end
 
+    -- The shipped rows never change while you play, and summing them on
+    -- every kill was a fifth of the kills panel's work (2026-12-01). Kept
+    -- as long as the bands are (KEEP_FOR, for a price that moved), and not
+    -- at all while the client has yet to say what an item is.
+    local now = type(GetTime) == "function" and GetTime() or 0
+    local kept = self.shippedKept
+    if kept and kept.data == data and now - kept.at < WorldDrops.KEEP_FOR and now >= kept.at then
+        return kept.bands
+    end
+    local unsure = false
+
     for key, count in pairs(type(data.kills) == "table" and data.kills or {}) do
         local band, kills = tonumber(key), tonumber(count)
         if band and kills and kills > 0 then
@@ -233,7 +245,9 @@ function WorldDrops:Shipped()
     for _, row in ipairs(type(data.drops) == "table" and data.drops or {}) do
         local band, id, quality, n = tonumber(row[1]), tonumber(row[2]), tonumber(row[3]), tonumber(row[4])
         local entry = band and bands[band]
-        if entry and id and quality and quality >= 2 and n and WorldDrops.IsGear(id) == true then
+        local isGear = entry and id and quality and quality >= 2 and n and WorldDrops.IsGear(id)
+        if isGear == nil and entry and id and quality and quality >= 2 and n then unsure = true end
+        if isGear == true then
             quality = math.min(quality, 5)
             entry.drops[quality] = entry.drops[quality] + n
             if quality == 2 then
@@ -249,6 +263,7 @@ function WorldDrops:Shipped()
         end
     end
 
+    self.shippedKept = not unsure and { data = data, at = now, bands = bands } or nil
     return bands
 end
 
@@ -282,6 +297,7 @@ local mobInfo = {}
 
 function WorldDrops.Forget()
     kept = nil
+    WorldDrops.shippedKept = nil
     mobInfo = {}
 end
 

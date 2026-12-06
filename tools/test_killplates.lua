@@ -174,9 +174,9 @@ local crowned = KillPlates:Shown(plates.nameplate1) or ""
 suite.check("the 100th kill puts the crown on its plate",
     crowned:find(ns.TrackerUI.CROWN, 1, true) ~= nil, crowned)
 suite.check("after the count, next to the name", crowned:sub(-#ns.TrackerUI.CROWN) == ns.TrackerUI.CROWN, crowned)
-Kills("Plainstrider", 250)
+Kills("Plainstrider", 300)
 local laurel = Mob("nameplate1", "Plainstrider") or ""
-suite.check("the laurel comes with it from 250", laurel:find("Laurel", 1, true) ~= nil, laurel)
+suite.check("the laurel comes with it from 300", laurel:find("Laurel", 1, true) ~= nil, laurel)
 Kills("Plainstrider", 1000)
 local bane = Mob("nameplate1", "Plainstrider") or ""
 suite.check("the legendary crown at 1000", bane:find(ns.TrackerUI.LEGENDARY_CROWN, 1, true) ~= nil, bane)
@@ -225,21 +225,23 @@ local function Anchor()
         return point[1], point[2], point[3]
     end
 end
+local function Full4() return KillPlates:LabelOf(namePlate).frame._point[4] end
 local p1, to, p2 = Anchor()
-suite.check("left: its right edge by the name's left", p1 == "RIGHT" and to == nameText and p2 == "LEFT")
+suite.check("left: its right edge by the name's left", p1 == "CENTER" and to == nameText and p2 == "LEFT"
+    and Full4() == -(4 + KillPlates.WIDTH / 2))
 KillPlates:SetSide("above")
 p1, to, p2 = Anchor()
-suite.check("above: over the name", p1 == "BOTTOM" and to == nameText and p2 == "TOP")
+suite.check("above: over the name", p1 == "CENTER" and to == nameText and p2 == "TOP")
 KillPlates:SetSide("below")
 p1, to, p2 = Anchor()
-suite.check("below: under the cast bar, clear of the name and bars", p1 == "TOP" and to == castBar and p2 == "BOTTOM")
+suite.check("below: under the cast bar, clear of the name and bars", p1 == "CENTER" and to == castBar and p2 == "BOTTOM")
 KillPlates:SetSide("right")
 p1, to, p2 = Anchor()
-suite.check("right: past the name", p1 == "LEFT" and to == nameText and p2 == "RIGHT")
+suite.check("right: past the name", p1 == "CENTER" and to == nameText and p2 == "RIGHT")
 ns.QuestMobs:Show(namePlate, "3/8")
 local quest = ns.QuestMobs:LabelFor(namePlate)
 p1, to, p2 = Anchor()
-suite.check("right: past the quest count when one shows", quest and to == quest.text and p1 == "LEFT")
+suite.check("right: past the quest count when one shows", quest and to == quest.text and p2 == "RIGHT")
 ns.QuestMobs:Hide(namePlate)
 p1, to = Anchor()
 suite.check("and back by the name when it goes", to == nameText)
@@ -247,8 +249,8 @@ suite.check("and back by the name when it goes", to == nameText)
 -- the quest count, whichever side that is.
 local function Full() return KillPlates:LabelOf(namePlate).frame._point end
 for _, case in ipairs({
-    { "left", "RIGHT", "LEFT" }, { "right", "LEFT", "RIGHT" },
-    { "above", "BOTTOM", "TOP" }, { "below", "TOP", "BOTTOM" },
+    { "left", "CENTER", "LEFT" }, { "right", "CENTER", "RIGHT" },
+    { "above", "CENTER", "TOP" }, { "below", "CENTER", "BOTTOM" },
 }) do
     local side = case[1]
     ns.QuestMobs:SetSide(side)
@@ -266,11 +268,11 @@ ns.QuestMobs:SetSide("right")
 KillPlates:SetSide("left")
 ns.QuestMobs:Show(namePlate, "0/9")
 quest = ns.QuestMobs:LabelFor(namePlate)
-suite.check("on different sides the kill count stays by the name", Full()[1] == "RIGHT" and Full()[2] == nameText)
+suite.check("on different sides the kill count stays by the name", Full()[3] == "LEFT" and Full()[2] == nameText)
 -- The quest count moving onto the kill count's side pushes it along.
 ns.QuestMobs:SetSide("left")
 ns.QuestMobs:Show(namePlate, "0/9")     -- what reading the plate again does
-suite.check("a quest count moved to its side pushes the kill count past it", Full()[2] == quest.text and Full()[1] == "RIGHT")
+suite.check("a quest count moved to its side pushes the kill count past it", Full()[2] == quest.text and Full()[3] == "LEFT")
 ns.QuestMobs:SetSide("right")
 ns.QuestMobs:Show(namePlate, "0/9")
 suite.check("and moved away, it goes back by the name", Full()[2] == nameText)
@@ -311,6 +313,86 @@ do
     ns.KillPlates:Removed("nameplate1")
     _G.C_NamePlate = realPlates
     _G.UnitName, _G.UnitGUID = oldName, oldGuid
+end
+
+
+-- In a fight the game won't let a frame move onto a nameplate: it refuses
+-- without a word (no error, no point). In a group someone is nearly always
+-- fighting, so plates showed up mid-fight, their count got no spot and
+-- stayed hidden while the plate was up, though the kills still counted
+-- (a player's report, 2026-11-30).
+do
+    local fighting = false
+    local realLockdown = _G.InCombatLockdown
+    _G.InCombatLockdown = function() return fighting end
+    local realCreate = _G.CreateFrame
+    _G.CreateFrame = function(...)
+        local f = realCreate(...)
+        f.SetPoint = function(self, ...) if not fighting then self._point = { ... } end end
+        f.ClearAllPoints = function(self) if not fighting then self._point = nil end end
+        f.GetNumPoints = function(self) return rawget(self, "_point") and 1 or 0 end
+        return f
+    end
+    local function Spot(plate)
+        local entry = KillPlates:LabelOf(plate)
+        return entry and entry.frame:GetNumPoints() or 0
+    end
+    KillPlates:OnEnable()
+    local handler = _G.BlackthornesFarmerEventFrame:GetScript("OnEvent")
+
+    -- A plate that shows up mid-fight gets its spot once the fight ends.
+    Kills("Mottled Boar", 2)
+    fighting = true
+    Mob("nameplate20", "Mottled Boar")
+    suite.check("a plate seen in a fight has its count", Plain(KillPlates:Shown(plates.nameplate20)) == "2/20")
+    fighting = false
+    handler(_G.BlackthornesFarmerEventFrame, "PLAYER_REGEN_ENABLED")
+    suite.check("the fight's end gives it a spot", Spot(plates.nameplate20) == 1, Spot(plates.nameplate20))
+    suite.check("and nothing waits any more", not KillPlates.waiting)
+
+    -- A kill after the fight shows the new count where it can be seen.
+    Kills("Mottled Boar", 2)
+    fighting = true
+    Mob("nameplate21", "Mottled Boar")
+    fighting = false
+    Kills("Mottled Boar", 3)
+    KillPlates:Killed("Mottled Boar")
+    suite.check("a kill after the fight shows the count", Spot(plates.nameplate21) == 1
+        and Plain(KillPlates:Shown(plates.nameplate21)) == "3/20", Spot(plates.nameplate21))
+
+    -- A plate that leaves and comes back in a fight keeps its spot.
+    Mob("nameplate22", "Mottled Boar")
+    KillPlates:Removed("nameplate22")
+    fighting = true
+    Mob("nameplate22", "Mottled Boar")
+    suite.check("back in a fight, the count keeps its spot", Spot(plates.nameplate22) == 1, Spot(plates.nameplate22))
+    fighting = false
+
+    -- A count already placed stays put in a fight when the quest count moves.
+    fighting = true
+    KillPlates:QuestMoved(plates.nameplate22)
+    suite.check("a quest count moving in a fight leaves it in place", Spot(plates.nameplate22) == 1)
+    fighting = false
+    handler(_G.BlackthornesFarmerEventFrame, "PLAYER_REGEN_ENABLED")
+
+    for _, token in ipairs({ "nameplate20", "nameplate21", "nameplate22" }) do KillPlates:Removed(token) end
+    _G.CreateFrame, _G.InCombatLockdown = realCreate, realLockdown
+end
+
+-- The count's frame never loses its point: only the words inside it are
+-- laid out again.
+do
+    local file = io.open(lfs_cwd .. "/UI/KillPlates.lua", "r")
+    local source = file:read("*a")
+    file:close()
+    local cleared = {}
+    for line in source:gmatch("[^\n]+") do
+        if line:find("ClearAllPoints", 1, true) and not line:find("text.ClearAllPoints, text", 1, true)
+            and not line:find("^%s*%-%-") then
+            cleared[#cleared + 1] = line
+        end
+    end
+    suite.check("a count's spot is never cleared", #cleared == 0, table.concat(cleared, " | "))
 end
 
 

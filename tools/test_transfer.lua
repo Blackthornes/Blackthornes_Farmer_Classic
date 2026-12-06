@@ -312,3 +312,51 @@ do
     local out, reason = Give()
     suite.check("nothing to give says so", out == nil and reason ~= nil)
 end
+
+--------------------------------------------------------------------------------
+-- Several parts pasted in a row (2026-11-28)
+--------------------------------------------------------------------------------
+
+do
+    -- The decode is worked a slice a frame and gives what Decode gives.
+    local value = { a = { 1, 2, 3 }, b = { c = "x", d = { e = true } }, f = 5 }
+    local raw = Serialize.Encode(value)
+    local frames, got, ok = 0, nil, nil
+    Serialize.DecodeInSteps(raw, 2, function(fn) frames = frames + 1 fn() end, function(o, v) ok, got = o, v end)
+    suite.check("the decode is spread over frames", frames >= 3, frames)
+    suite.check("and reads the same", ok and Serialize.EncodeCanonical(got) == Serialize.EncodeCanonical(value))
+    local bad
+    Serialize.DecodeInSteps("t s5:ab", 2, nil, function(o) bad = o end)
+    suite.check("a broken one says so", bad == false)
+    local plain = Serialize.Decode(Serialize.Encode({ x = 1 }))
+    suite.check("a plain decode still runs in one go", plain == true)
+
+    -- Split cuts at each part's start; Header reads just the front.
+    local pieces = Transfer.Split("BFR1:abcdef:1/2:x:AAAA\nBFR1:abcdef:2/2:y:BBBB  ")
+    suite.check("two parts in one paste are two", #pieces == 2 and pieces[2] == "BFR1:abcdef:2/2:y:BBBB", #pieces)
+    suite.check("junk stays one piece", #Transfer.Split("hello") == 1)
+    local id, n, of = Transfer.Header(pieces[2])
+    suite.check("the header names the part", id == "abcdef" and n == 2 and of == 2)
+    suite.check("a line that isn't one has none", Transfer.Header("BFR1:zz:1/2:") == nil and Transfer.Header("hi") == nil)
+
+    -- Parse says how far along it is, up to the end.
+    Switch(ana)
+    local text = Give()[1]
+    Switch(bob)
+    local shares = {}
+    local plan
+    Transfer:Parse(text, function(p) plan = p end, function(share) shares[#shares + 1] = share end)
+    local rising = true
+    for i = 2, #shares do if shares[i] < shares[i - 1] then rising = false end end
+    suite.check("reading reports its progress", plan and #shares > 2 and rising and shares[#shares] == 1,
+        table.concat(shares, ","))
+
+    -- Combine adds parts up; Apply reports progress too.
+    local both = Transfer.Combine({ plan, plan })
+    suite.check("parts add up", #both.list == #plan.list * 2 and both.sections.k.records == plan.sections.k.records * 2)
+    local described = Transfer.Describe(both, false)
+    suite.check("with no head line when asked", not described:find("From ", 1, true), described)
+    local last
+    Transfer:Apply(plan, function() end, function(share) last = share end)
+    suite.check("adding reports its progress", last == 1, last)
+end

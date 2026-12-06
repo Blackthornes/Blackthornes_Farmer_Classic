@@ -77,7 +77,7 @@ end
 
 -- A guildmate's rate is shown from this many corpses, as the player's own.
 GuildShare.MIN_SAMPLE = 20
-GuildShare.PUBLISH_SLICE = 100   -- records put in the database a frame
+GuildShare.PUBLISH_SLICE = 25    -- records put in the database a frame (100 took most of a frame)
 
 --- The guild's drop records, as Harvest's: [mob|zone|location] = record.
 local function Drops(create)

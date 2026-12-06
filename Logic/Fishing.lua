@@ -625,7 +625,8 @@ function Fishing:WorthPerCast(key)
     local total, priced = 0, 0
 
     for _, item in ipairs(summary.items) do
-        local unit = ns.Value:UnitPrice(ns.Value:ItemID(item.name))
+        -- A trunk or a crate counts what's inside once you've opened enough.
+        local unit = ns.Value:WorthOf(item.name, item.id or ns.Value:ItemID(item.name))
         if unit then
             total = total + item.count / summary.casts * unit
             priced = priced + 1
@@ -677,7 +678,29 @@ function Fishing:IsCatch()
     -- comparison is what a secret value refuses, so a flag that cannot be
     -- read is not a catch. Older clients said 1 rather than true.
     local readable, answer = pcall(function() return fishing == true or fishing == 1 end)
-    return readable and answer == true
+    if not (readable and answer == true) then return false end
+
+    -- A catch comes off the bobber or a school, both game objects. A trunk
+    -- or a crate opened from the bags right after names the bag item as its
+    -- source, even where the client still calls it fishing loot (a player's
+    -- report, 2026-12-02): that is an opening, never a second cast.
+    if Fishing.FromBagItem() then return false end
+    return true
+end
+
+--- Does the loot window name an item in the bags as its source, and no
+--- game object or creature?
+function Fishing.FromBagItem()
+    local Harvest = ns.Harvest
+    if not (Harvest and Harvest.LootSources) then return false end
+    local ok, sources = pcall(Harvest.LootSources, Harvest)
+    if not ok or type(sources) ~= "table" then return false end
+    local item, other = false, false
+    for _, guid in ipairs(sources) do
+        local kind = type(guid) == "string" and guid:match("^(%a+)%-") or nil
+        if kind == "Item" then item = true elseif kind then other = true end
+    end
+    return item and not other
 end
 
 --- What the loot window says about where the catch came from: the school's

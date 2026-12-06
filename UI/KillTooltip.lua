@@ -39,6 +39,8 @@ local TOOLTIP_NAMES = { "GameTooltip", "ItemRefTooltip" }
 local Shift = ns.TooltipShift
 table.insert(Shift.KEYS, "killCount")
 table.insert(Shift.KEYS, "bestDrops")
+-- How long this character takes to kill it (Logic/KillTime.lua).
+table.insert(Shift.KEYS, "killTime")
 
 -- A unit's tooltip is redrawn over and over while the mouse rests on it, so
 -- a mob's worth is kept this long, as long as its kill count stays the same.
@@ -76,7 +78,7 @@ local function Color(key, fallback)
 end
 
 --- The tooltip's line for a mob with `kills` of yours, and its colour.
---- Nil below the 250th.
+--- Nil below the 300th.
 function KillTooltip.MarkLine(kills)
     kills = tonumber(kills) or 0
     local T = ns.Tracker
@@ -119,6 +121,16 @@ end
 --- Are the best drops shown under the count? Never while the count is off.
 function KillTooltip:DropsEnabled()
     return self:IsEnabled() and not (ns.db and ns.db.killTooltipDrops == false)
+end
+
+--- The Kill Time line (Logic/KillTime.lua), on unless set Off. Never
+--- rename `killTimeTooltip`.
+function KillTooltip:KillTimeEnabled()
+    return self:IsEnabled() and ns.KillTime ~= nil and not (ns.db and ns.db.killTimeTooltip == false)
+end
+
+function KillTooltip:SetKillTimeEnabled(on)
+    ns.db.killTimeTooltip = on and true or false
 end
 
 function KillTooltip:SetDropsEnabled(on)
@@ -408,12 +420,25 @@ function KillTooltip:Decorate(tooltip, data)
     self.writing = true
     if countShows then
         pcall(addLine, tooltip, text, r, g, b)
-        -- The marks of the milestones: its name known at 250, Slayer at 500,
+        -- The marks of the milestones: its name known at 300, Slayer at 500,
         -- Bane at 1000 in legendary orange; from 750 a live one trembles.
         local mark, mr, mg, mb = KillTooltip.MarkLine(KillTooltip.Kills(name))
         if mark then pcall(addLine, tooltip, mark, mr, mg, mb) end
         if KillTooltip.Kills(name) >= ns.Tracker.FEAR_KILLS and KillTooltip.Alive(unit) then
             pcall(addLine, tooltip, L["It trembles at the sight of you."], 0.8, 0.6, 0.95)
+        end
+    end
+    -- How long this character takes to kill it, grey until 5 clean fights.
+    if self:KillTimeEnabled() then
+        local timeLine, grey = ns.KillTime:Line(name)
+        if timeLine then
+            if Shift:Shows("killTime") then
+                local tr, tg, tb = Color("text", WHITE)
+                if grey then tr, tg, tb = Color("muted", WHITE) end
+                pcall(addLine, tooltip, timeLine, tr, tg, tb)
+            else
+                held = true
+            end
         end
     end
     -- The drops that add most to a kill.

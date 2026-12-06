@@ -383,10 +383,12 @@ local function Key(...)
 end
 
 --- What the list is built from changed: the data, the harvest, the types.
+--- The second answer leaves the corpses out: it moves only when something
+--- other than a kill did (KeptFits).
 local function Stamp()
-    return ("%d:%d:%d:%d:%s"):format(ns.DB:CountSources(),
-        ns.Harvest and ns.Harvest:CountCorpses() or 0, Grinding.typesVersion or 0,
+    local shape = ("%d:%d:%d:%s"):format(ns.DB:CountSources(), Grinding.typesVersion or 0,
         ns.DB.hiddenVersion or 0, Grinding.OffersLeather() and "skin" or "")
+    return shape .. ":" .. (ns.Harvest and ns.Harvest:CountCorpses() or 0), shape
 end
 
 --- Every mob spot known, one per mob, zone and place in the zone:
@@ -394,10 +396,10 @@ end
 --- minLevel, maxLevel, forever, cloth, skinning, drops = { [item] = rate },
 --- corpses, leathers = { [item] = true }, skinSkill, dropSpot }. dropSpot
 --- is a spot something other than skinning names.
-function Grinding:Mobs()
-    local stamp = Stamp()
-    if self.cache and self.cacheStamp == stamp then return self.cache end
-
+--- `tick` is called once for each row read, so the work can be laid out
+--- over frames (MobsSoon); Mobs passes none and does it in one go.
+local function BuildMobs(tick)
+    tick = tick or function() end
     local all = {}
 
     local function Spot(name, zone, location)
@@ -440,6 +442,7 @@ function Grinding:Mobs()
         local cloth = item.category == "Cloth"
         local itemHidden = ns.DB:HidesItem(item)
         for _, source in ipairs(item.sources or {}) do
+            tick()
             -- Classic's generated drop rows are for the search only
             -- (Data/Data_ClassicDrops.lua): the camps stay as they were.
             if not source.searchOnly and CREATURE_KINDS[source.kind or "mob"] and type(source.name) == "string"
@@ -456,6 +459,8 @@ function Grinding:Mobs()
                     mob.dropSpot = true
                 end
                 if cloth then mob.cloth = true end
+                -- A shipped rate means the spot was seen often (Strays).
+                if (tonumber(source.chance) or 0) > 0 then mob.rated = true end
                 if source.kind ~= "skinning" and not itemHidden then
                     mob.drops[item.name] = math.max(mob.drops[item.name] or 0, source.chance or 0)
                 end
@@ -464,8 +469,14 @@ function Grinding:Mobs()
     end
 
     -- Mobs you looted yourself, whatever they dropped.
+    -- The keys are read first: a kill between two frames may add a record,
+    -- and a table must not grow while it is walked.
     local records = ns.Harvest and ns.Harvest.records or {}
-    for _, record in pairs(records) do
+    local recordKeys = {}
+    for key in pairs(records) do recordKeys[#recordKeys + 1] = key end
+    for _, recordKey in ipairs(recordKeys) do
+        local record = records[recordKey]
+        tick()
         if type(record) == "table" and type(record.mob) == "string" and type(record.zone) == "string"
             and not ns.DB:IsHiddenSource(record.mob) then
             -- Kept under the client's zone name ("Wald von Elwynn"); in
@@ -490,6 +501,7 @@ function Grinding:Mobs()
     -- zone go.
     local confirmed = {}
     for _, mob in pairs(all) do
+        tick()
         if mob.forever then confirmed[Key(mob.name, mob.zone)] = true end
     end
 
@@ -503,8 +515,11 @@ function Grinding:Mobs()
         end
     end
 
+    local strays = Grinding.Strays(all, tick)
+
     for key, mob in pairs(all) do
-        if not mob.forever and confirmed[Key(mob.name, mob.zone)] then
+        tick()
+        if (not mob.forever and confirmed[Key(mob.name, mob.zone)]) or strays[Key(mob.name, mob.zone)] then
             all[key] = nil
         else
             local band = mob.foreverBand or mob.classicBand
@@ -512,12 +527,143 @@ function Grinding:Mobs()
             mob.coords = mob.foreverCoords or mob.classicCoords
             mob.foreverBand, mob.classicBand = nil, nil
             mob.foreverCoords, mob.classicCoords = nil, nil
+            mob.rated = nil
         end
     end
 
-    self.cache = { all = all }
-    self.cacheStamp = stamp
+    return { all = all }
+end
+
+-- A mob pulled over a zone line gets logged in the next zone. A zone where
+-- a mob was seen only a little, while another zone holds most of its
+-- sightings, is not where it lives (Worg logged in Tirisfal Glades, which
+-- lives in Silverpine Forest; 2026-12-01).
+Grinding.WELL_SEEN = 20     -- corpses a zone needs to always keep a mob
+Grinding.STRAY_SHARE = 0.25 -- under this share of the mob's best zone, a stray
+
+--- How well each spot was seen: your own corpses there, or for a shipped
+--- spot the corpses its rate needed (WELL_SEEN), else one.
+local function Seen(mob)
+    local shipped = mob.rated and Grinding.WELL_SEEN or 1
+    return math.max(tonumber(mob.corpses) or 0, shipped)
+end
+
+--- The zones each mob only strayed into: { [Key(name, zone)] = true }.
+--- Only Forever spots outside dungeons are weighed; a Classic spot is
+--- neither a stray nor a mob's home here, and a zone seen WELL_SEEN times
+--- or more always stays.
+function Grinding.Strays(all, tick)
+    tick = tick or function() end
+    local seen = {} -- [name] = { [zone] = corpses }
+    for _, mob in pairs(all) do
+        tick()
+        if mob.forever and not (ns.Spots and ns.Spots.IsInstance(mob.zone)) then
+            local zones = seen[mob.name] or {}
+            seen[mob.name] = zones
+            zones[mob.zone] = (zones[mob.zone] or 0) + Seen(mob)
+        end
+    end
+    local strays = {}
+    for name, zones in pairs(seen) do
+        local best = 0
+        for _, count in pairs(zones) do best = math.max(best, count) end
+        for zone, count in pairs(zones) do
+            if count < Grinding.WELL_SEEN and count < best * Grinding.STRAY_SHARE then
+                strays[Key(name, zone)] = true
+            end
+        end
+    end
+    return strays
+end
+
+-- How many rows MobsSoon reads a frame, and who waits for it.
+Grinding.SLICE = 600
+Grinding.builds = 0
+local waiters = {}
+
+local function Built(self, cache, stamp, shape)
+    self.cache, self.cacheStamp, self.cacheShape = cache, stamp, shape
+    self.job = nil
+    self.builds = (self.builds or 0) + 1
+    local waiting = waiters
+    waiters = {}
+    for done in pairs(waiting) do
+        local ok, err = pcall(done, cache)
+        if not ok then ns.Debug("grind mobs laid out:", tostring(err)) end
+    end
+end
+
+function Grinding:Mobs()
+    local stamp, shape = Stamp()
+    if self.cache and self.cacheStamp == stamp then return self.cache end
+    -- Asked for now: one being laid out over frames is dropped for this one.
+    Built(self, BuildMobs(), stamp, shape)
     return self.cache
+end
+
+--- The list as it was last laid out, however old, or nil. For a reader
+--- that would rather not wait: a list a few kills old names the same mobs.
+function Grinding:Kept()
+    return self.cache
+end
+
+--- Is the kept list only kills behind? False once the data, the hide list,
+--- the mob types or Skinning moved: then it may name the wrong mobs.
+function Grinding:KeptFits()
+    if not self.cache then return false end
+    local _, shape = Stamp()
+    return self.cacheShape == shape
+end
+
+--- The list without the hitch: the kept one when it is still right, else
+--- it is laid out over frames, SLICE rows each, and `done(list)` is called
+--- when it is ready. Until then this returns the old list and true, or nil
+--- when there is none yet. It is as fresh as the frame the work began: a
+--- kill since then shows the next time someone asks.
+function Grinding:MobsSoon(done)
+    local stamp, shape = Stamp()
+    if self.cache and self.cacheStamp == stamp then return self.cache end
+    if type(C_Timer) ~= "table" or type(C_Timer.After) ~= "function" or type(coroutine) ~= "table" then
+        return self:Mobs()
+    end
+    if type(done) == "function" then waiters[done] = true end
+
+    if not self.job then
+        local job = { stamp = stamp, shape = shape }
+        local left = Grinding.SLICE
+        job.work = coroutine.create(function()
+            return BuildMobs(function()
+                left = left - 1
+                if left <= 0 then
+                    left = Grinding.SLICE
+                    coroutine.yield()
+                end
+            end)
+        end)
+        self.job = job
+        local function Step()
+            if Grinding.job ~= job then return end
+            local ok, cache = coroutine.resume(job.work)
+            if not ok then
+                -- Laid out in one go instead, so the readers still get it.
+                ns.Debug("grind mobs over frames:", tostring(cache))
+                Grinding.job = nil
+                Grinding:Mobs()
+                return
+            end
+            if coroutine.status(job.work) == "dead" then
+                Built(Grinding, cache, job.stamp, job.shape)
+                return
+            end
+            C_Timer.After(0, Step)
+        end
+        C_Timer.After(0, Step)
+    end
+
+    -- A client whose timers run at once (the tests) has it already.
+    if self.cache and self.cacheStamp == stamp then return self.cache end
+    if self.cache then return self.cache, true end
+    return nil
 end
 
 --- Does `mob` fall in the level band low..high? Any overlap counts.
@@ -561,6 +707,23 @@ local function MiddleSpot(mobs)
         end
     end
     return best.coords
+end
+
+--- Every mob spot, sorted by zone, place and name, so the camps and their
+--- names come out the same each time. Kept with the Mobs list it was sorted
+--- from: switching tabs or moving a level box sorts nothing again.
+function Grinding:SortedMobs()
+    local mobs = self:Mobs()
+    if self.sorted and self.sortedFrom == mobs then return self.sorted end
+    local list = {}
+    for _, mob in pairs(mobs.all) do list[#list + 1] = mob end
+    table.sort(list, function(a, b)
+        if a.zone ~= b.zone then return a.zone < b.zone end
+        if (a.location or "") ~= (b.location or "") then return (a.location or "") < (b.location or "") end
+        return a.name < b.name
+    end)
+    self.sorted, self.sortedFrom = list, mobs
+    return list
 end
 
 --- The camps for a filter: { low, high, type, gives }, each field optional
@@ -618,14 +781,7 @@ function Grinding:Camps(filter)
         return Camp(Key(mob.zone, "*"), mob.zone, nil)
     end
 
-    -- Sorted first, so the camps and their names come out the same each time.
-    local list = {}
-    for _, mob in pairs(self:Mobs().all) do list[#list + 1] = mob end
-    table.sort(list, function(a, b)
-        if a.zone ~= b.zone then return a.zone < b.zone end
-        if (a.location or "") ~= (b.location or "") then return (a.location or "") < (b.location or "") end
-        return a.name < b.name
-    end)
+    local list = self:SortedMobs()
 
     for _, mob in ipairs(list) do
         if Grinding.InRange(mob, low, high) and Grinding.GivesWhat(mob, gives)

@@ -79,6 +79,97 @@ DB.KIND_LABEL = {
   and a later data pack can extend what ships here.
 ------------------------------------------------------------------------------]]
 
+--------------------------------------------------------------------------------
+-- The index by name, kept in step
+--
+-- DB:ByName lays every row out by its mob's name. Laying it out again took
+-- a whole frame and more on a big save (2026-12-01), and every row added or
+-- taken out while playing (the guild's drops arriving) asked for that. A
+-- row added or taken out is now put in or lifted out of the index as it
+-- stands. Anything less plain than that drops the index, and it is laid
+-- out again the next time it is read, as before.
+--------------------------------------------------------------------------------
+
+--- Is the index laid out and right, as things stand? Asked before a change.
+local function IndexFresh(self)
+    local changes = self.changes or 0
+    return self.byName ~= nil and self.sourceItem ~= nil and self.byRank ~= nil
+        and self.sourceItemAt == changes
+        and self.byNameAt == changes .. ":" .. tostring(self.hiddenVersion)
+end
+
+--- The change is in the index: it stands for the data as it is now.
+local function IndexKeep(self)
+    self.sourceItemAt = self.changes
+    self.byNameAt = self.changes .. ":" .. tostring(self.hiddenVersion)
+end
+
+--- The change is not one the index can follow: lay it out again when read.
+local function IndexDrop(self)
+    self.byName, self.byNameAt = nil, nil
+    self.sourceItem, self.sourceItemAt = nil, nil
+end
+
+--- Put `source` of `item` in the index, where laying it out would: after
+--- the rows of every item registered before, and of its own item.
+--- The rows under `name` moved: what was worked out from them is stale
+--- (DB:RowsMoved).
+local function Moved(self, name)
+    if type(name) ~= "string" then return end
+    self.rowsMoved = self.rowsMoved or {}
+    self.rowsMoved[name] = (self.rowsMoved[name] or 0) + 1
+end
+
+local function IndexAdd(self, item, source)
+    local rank = self.byRank[item]
+    if not rank then return false end
+    self.sourceItem[source] = item
+    local name = source.name
+    if type(name) ~= "string" or self:HidesSource(source, item) then return true end
+    Moved(self, name)
+    local list = self.byName[name]
+    if not list then
+        list = {}
+        self.byName[name] = list
+    end
+    local at = #list + 1
+    while at > 1 do
+        local before = self.byRank[self.sourceItem[list[at - 1]]]
+        if not before then return false end
+        if before <= rank then break end
+        at = at - 1
+    end
+    table.insert(list, at, source)
+    return true
+end
+
+--- Lift `source` out of the index. With `instead`, that row takes its very
+--- place (a guild row and the row it stood in for share a name).
+local function IndexRemove(self, item, source, instead)
+    self.sourceItem[source] = nil
+    if instead then self.sourceItem[instead] = item end
+    local name = source.name
+    Moved(self, name)
+    local list = type(name) == "string" and self.byName[name] or nil
+    local at
+    for index, existing in ipairs(list or {}) do
+        if existing == source then at = index break end
+    end
+    if instead then
+        -- Only a row of the same name, shown or left out alike, can take
+        -- the place as it is.
+        local shown = type(instead.name) == "string" and not self:HidesSource(instead, item)
+        if instead.name ~= name or shown ~= (at ~= nil) then return false end
+        if at then list[at] = instead end
+        return true
+    end
+    if at then
+        table.remove(list, at)
+        if #list == 0 then self.byName[name] = nil end
+    end
+    return true
+end
+
 function DB:RegisterItem(def)
     if type(def) ~= "table" or type(def.name) ~= "string" or def.name == "" then
         ns.Warn("skipped a data entry with no name")
@@ -87,6 +178,7 @@ function DB:RegisterItem(def)
 
     local key = def.name:lower()
     local item = self.items[key]
+    local fresh = IndexFresh(self)
     self.changes = (self.changes or 0) + 1
 
     if not item then
@@ -100,7 +192,20 @@ function DB:RegisterItem(def)
         }
         self.items[key] = item
         self.order[#self.order + 1] = key
+        self.idChanges = (self.idChanges or 0) + 1
+        if fresh then
+            -- Registered last: its rows follow every other item's.
+            self.byRankNext = self.byRankNext + 1
+            self.byRank[item] = self.byRankNext
+            IndexKeep(self)
+        end
     else
+        -- An ID learned now can put the item on the hide list (a random
+        -- suffix is hidden with its item): the index is laid out again.
+        if fresh and not (item.id == nil and def.id ~= nil and self:HidesAny("item")) then
+            IndexKeep(self)
+        end
+        if item.id == nil and def.id ~= nil then self.idChanges = (self.idChanges or 0) + 1 end
         item.id       = item.id or def.id
         item.category = def.category or item.category
         item.note     = item.note or def.note
@@ -189,7 +294,10 @@ function DB:AddSource(item, source)
     end
 
     if not item or type(source) ~= "table" then return nil end
+    -- The index follows a row added (IndexAdd); until one is, it stands.
+    local fresh = IndexFresh(self)
     self.changes = (self.changes or 0) + 1
+    if fresh then IndexKeep(self) end
 
     -- A source with nowhere to go is not a lead, it is noise.
     if type(source.zone) ~= "string" or source.zone == "" then
@@ -202,7 +310,14 @@ function DB:AddSource(item, source)
     if source.kind == "mob" then source.kind = nil end
     -- An item the data names a skinning spot for comes from skinning, also
     -- where it was looted (a skin opens a loot window too): DB:FromSkinning.
-    if source.kind == "skinning" then item.fromSkinning = true end
+    if source.kind == "skinning" then
+        -- Its other rows are skinning's now too: the index is laid out again.
+        if fresh and not item.fromSkinning then
+            fresh = false
+            IndexDrop(self)
+        end
+        item.fromSkinning = true
+    end
     source.minLevel = source.minLevel or source.level
     source.maxLevel = source.maxLevel or source.minLevel
 
@@ -254,6 +369,7 @@ function DB:AddSource(item, source)
         if rank > over then
             if source.provenance == "guild" then source.replaced = existing end
             item.sources[index] = source
+            if fresh and not IndexRemove(self, item, existing, source) then IndexDrop(self) end
             return source
         end
 
@@ -263,6 +379,7 @@ function DB:AddSource(item, source)
     end
 
     item.sources[#item.sources + 1] = source
+    if fresh and not IndexAdd(self, item, source) then IndexDrop(self) end
     return source
 end
 
@@ -272,12 +389,17 @@ function DB:RemoveSource(item, source)
     if type(item) ~= "table" or type(item.sources) ~= "table" then return false end
     for index, existing in ipairs(item.sources) do
         if existing == source then
+            local fresh = IndexFresh(self)
             if source.replaced then
                 item.sources[index] = source.replaced
             else
                 table.remove(item.sources, index)
             end
             self.changes = (self.changes or 0) + 1
+            if fresh then
+                IndexKeep(self)
+                if not IndexRemove(self, item, source, source.replaced) then IndexDrop(self) end
+            end
             return true
         end
     end
@@ -289,6 +411,8 @@ function DB:RemoveItem(item)
     if type(item) ~= "table" or type(item.name) ~= "string" then return false end
     local key = item.name:lower()
     if self.items[key] ~= item then return false end
+    -- With no rows left it is in no list of the index.
+    local fresh = IndexFresh(self) and #item.sources == 0
     self.items[key] = nil
     for index, name in ipairs(self.order) do
         if name == key then
@@ -297,6 +421,11 @@ function DB:RemoveItem(item)
         end
     end
     self.changes = (self.changes or 0) + 1
+    self.idChanges = (self.idChanges or 0) + 1
+    if fresh then
+        self.byRank[item] = nil
+        IndexKeep(self)
+    end
     return true
 end
 
@@ -344,13 +473,16 @@ DB.clientMisses = {}
 
 --- Every item with an ID, by ID. Built again only after the data changed.
 function DB:ByID()
-    if self.byID and self.byIDAt == self.changes then return self.byID end
+    -- Laid out again only when an item was added, taken out or given its
+    -- ID (`idChanges`): a row added to an item moves nothing here, and the
+    -- guild's rows going in asked for this a hundred times over.
+    if self.byID and self.byIDAt == (self.idChanges or 0) then return self.byID end
     local byID = {}
     for _, key in ipairs(self.order) do
         local item = self.items[key]
         if item.id and not byID[item.id] then byID[item.id] = item end
     end
-    self.byID, self.byIDAt = byID, self.changes
+    self.byID, self.byIDAt = byID, self.idChanges or 0
     return byID
 end
 
@@ -451,8 +583,21 @@ end
 
 --- The client's name for `item`, where it differs from the data's; nil
 --- otherwise. Read from what is kept, never from the client.
+---
+--- The search shows a copy of an item you found somewhere the data does
+--- not list (Search:WithYourSpots), so a copy of the data's item, same
+--- name and ID, has the item's client name too. Without it a German
+--- player who had looted Wool Cloth off a mob the data never named could
+--- not find "Wollstoff" (2026-11-20).
 function DB:ClientName(item)
-    return item and self.clientNameOf[item] or nil
+    if type(item) ~= "table" then return nil end
+    local name = self.clientNameOf[item]
+    if name or not item.id or not next(self.clientNameOf) then return name end
+    local own = self:ByID()[item.id]
+    if own and own ~= item and own.name == item.name then
+        return self.clientNameOf[own]
+    end
+    return nil
 end
 
 --- The name to show for `item`: the client's own on a client in another
@@ -508,10 +653,15 @@ function DB:CountItems()
 end
 
 function DB:CountSources()
+    -- Asked by every Grind list draw; counted again only after a source or
+    -- item is added or taken out (each moves `changes`).
+    local changes = self.changes or 0
+    if self.sourceCount and self.sourceCountAt == changes then return self.sourceCount end
     local total = 0
     for _, key in ipairs(self.order) do
         total = total + #self.items[key].sources
     end
+    self.sourceCount, self.sourceCountAt = total, changes
     return total
 end
 
@@ -522,17 +672,20 @@ end
 --- list moves, so valuing a mob no longer walks the whole database. The lists
 --- hold the source rows themselves, not a small table for each pair, and the
 --- map back to items is only laid out again when a source is added.
-function DB:ByName()
+local function LayOut(self, tick)
     local changes = self.changes or 0
     local stamp = changes .. ":" .. self.hiddenVersion
-    if self.byName and self.byNameAt == stamp then return self.byName end
-
     local mapNew = self.sourceItemAt ~= changes or not self.sourceItem
     local sourceItem = mapNew and {} or self.sourceItem
     local byName = {}
-    for _, key in ipairs(self.order) do
+    -- Each item's place in the order, so a row added later is put where
+    -- laying it all out would put it (IndexAdd).
+    local byRank = {}
+    for rank, key in ipairs(self.order) do
         local item = self.items[key]
+        byRank[item] = rank
         for _, source in ipairs(item.sources or {}) do
+            if tick then tick() end
             if mapNew then sourceItem[source] = item end
             local name = source.name
             if type(name) == "string" and not self:HidesSource(source, item) then
@@ -545,10 +698,111 @@ function DB:ByName()
             end
         end
     end
+    return { changes = changes, stamp = stamp, mapNew = mapNew, sourceItem = sourceItem,
+        byName = byName, byRank = byRank, count = #self.order }
+end
 
-    if mapNew then self.sourceItem, self.sourceItemAt = sourceItem, changes end
-    self.byName, self.byNameAt = byName, stamp
-    return byName
+--- Take a layout as the index, when the data still is what it was laid
+--- out from.
+local function Keep(self, laid)
+    if laid.changes ~= (self.changes or 0) or laid.stamp ~= laid.changes .. ":" .. self.hiddenVersion then
+        return false
+    end
+    self.builtByName = (self.builtByName or 0) + 1
+    if laid.mapNew then self.sourceItem, self.sourceItemAt = laid.sourceItem, laid.changes end
+    self.byRank, self.byRankNext = laid.byRank, laid.count
+    self.rowsMoved = nil
+    self.byName, self.byNameAt = laid.byName, laid.stamp
+    return true
+end
+
+function DB:ByName()
+    local changes = self.changes or 0
+    local stamp = changes .. ":" .. self.hiddenVersion
+    if self.byName and self.byNameAt == stamp then return self.byName end
+    -- Asked for now: one being laid out over frames (ByNameSoon) is dropped.
+    self.indexJob = nil
+    Keep(self, LayOut(self))
+    return self.byName
+end
+
+-- How many rows ByNameSoon reads a frame, and how often it starts over
+-- when the data moved under it before it lays the index out in one go.
+DB.INDEX_SLICE = 1500
+DB.INDEX_TRIES = 3
+
+--- Lay the index out over frames, INDEX_SLICE rows each, and call `done`
+--- when it stands (at once when it already does). For the first reader
+--- after login, which can wait a second: laid out in one go it took a
+--- whole frame and more on a big save (2026-12-01). A reader that cannot
+--- wait calls ByName and gets it now.
+function DB:ByNameSoon(done)
+    local function Done()
+        if type(done) == "function" then
+            local ok, err = pcall(done)
+            if not ok then ns.Debug("index laid out:", tostring(err)) end
+        end
+    end
+    local changes = self.changes or 0
+    if (self.byName and self.byNameAt == changes .. ":" .. self.hiddenVersion)
+        or type(C_Timer) ~= "table" or type(C_Timer.After) ~= "function" or type(coroutine) ~= "table" then
+        self:ByName()
+        return Done()
+    end
+
+    local job = { tries = 0 }
+    self.indexJob = job
+    local function Start()
+        job.tries = job.tries + 1
+        local left = DB.INDEX_SLICE
+        job.work = coroutine.create(function()
+            return LayOut(DB, function()
+                left = left - 1
+                if left <= 0 then
+                    left = DB.INDEX_SLICE
+                    coroutine.yield()
+                end
+            end)
+        end)
+    end
+    local function Step()
+        -- Someone asked for it now, or again: this one is dropped. The
+        -- waiter is still told, since the index stands either way.
+        if DB.indexJob ~= job then
+            DB:ByName()
+            return Done()
+        end
+        local ok, laid = coroutine.resume(job.work)
+        if ok and coroutine.status(job.work) ~= "dead" then
+            C_Timer.After(0, Step)
+            return
+        end
+        if ok and Keep(DB, laid) then
+            DB.indexJob = nil
+            return Done()
+        end
+        -- The data moved while it was laid out (the guild's rows going in
+        -- after login): start over, a few times, then in one go.
+        if ok and job.tries < DB.INDEX_TRIES then
+            Start()
+            C_Timer.After(0, Step)
+            return
+        end
+        DB.indexJob = nil
+        DB:ByName()
+        Done()
+    end
+    Start()
+    C_Timer.After(0, Step)
+end
+
+--- How many times the rows under `name` moved since ByName was laid out
+--- (0 mostly, and for every name once it is laid out again). What was
+--- worked out from one name's rows keeps this number, and is worked out
+--- again when it differs; the table ByName hands back stays the same one.
+function DB:RowsMoved(name)
+    local moved = self.rowsMoved
+    return moved and moved[name] or 0
 end
 
 --- The item a source row belongs to, from the index ByName lays out.

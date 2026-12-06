@@ -424,6 +424,11 @@ function UI:BuildBody()
     search:SetPoint("TOPRIGHT", -PADDING, -HEAD_TOP)
     self.searchBox = search
 
+    -- Names that match show under the box as you type (UI/SearchSuggest.lua).
+    if ns.SuggestUI then
+        ns.SuggestUI:Attach(search, function(name) UI:Search(name) end)
+    end
+
     -- Filter chips sit between the box and the results, showing only the kinds
     -- the current search actually turned up. Across the whole window, below
     -- the portrait.
@@ -472,10 +477,7 @@ function UI:BuildBody()
         createRow = function(row) UI:CreateRow(row) end,
         updateRow = function(row, data, index) UI:UpdateRow(row, data, index) end,
         onClick = function(data, button) UI:OnRowClick(data, button) end,
-        onEnter = function(row)
-            UI:ShowValueTooltip(row)
-            UI:AddRowHint(row)
-        end,
+        onEnter = function(row) UI:ShowValueTooltip(row) end,
         onLeave = function() if GameTooltip then GameTooltip:Hide() end end,
         -- The colour of the well the rows sit in.
         fadeKey = "well",
@@ -846,20 +848,6 @@ function UI:ShowValueTooltip(row)
     local key = data.source.name
     if ns.Tracker then key = ns.Tracker:KeyFor(key, data.source.zone) end
     self:ShowMobTooltip(row, key)
-end
-
---- A spot's hover ends with what a click does, dim (2026-10-29; it was
---- the search footer).
-function UI:AddRowHint(row)
-    local data = row and row.data
-    if not (GameTooltip and data and data.type == "source") then return end
-    if not (GameTooltip.IsOwned and GameTooltip:IsOwned(row)) then
-        GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(data.source.name or ns.DB:ShowName(data.item), Theme.Unpack("accent"))
-    end
-    GameTooltip:AddLine(L["Click a row to put it in chat."],
-        Theme.Unpack("dim"), true)
-    GameTooltip:Show()
 end
 
 --- What a kill of `mobName` is worth and what makes it up, beside `owner`.
@@ -1528,6 +1516,17 @@ end
 --- Remembered for the next time the window opens. "settings" opens
 --- Settings in the window's place.
 function UI:ShowTab(key)
+    -- One switch draws a whole tab in one go: inside one pass each item is
+    -- priced once (Value:BeginPass), and the pass always ends.
+    local Value = ns.Value
+    local mine = Value and Value.BeginPass and Value:BeginPass()
+    local ok, problem = pcall(self.ShowTabNow, self, key)
+    if mine then Value:EndPass() end
+    if not ok then error(problem, 0) end
+end
+
+--- ShowTab, done now.
+function UI:ShowTabNow(key)
     self:Build()
     if key == "settings" and ns.SettingsUI then
         if self.tabStrip then self.tabStrip:Select(self.tab or "search") end

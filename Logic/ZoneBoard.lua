@@ -75,6 +75,9 @@ end
 -- Settings
 --------------------------------------------------------------------------------
 
+-- Seconds after login before the mob spots are laid out (Freshen).
+ZoneBoard.WARM = 5
+
 function ZoneBoard.IsOn() return ns.db and ns.db.zoneBoard == true or false end
 function ZoneBoard.BannerOn() return not (ns.db and ns.db.zoneBoardBanner == false) end
 function ZoneBoard.NearFirst() return not (ns.db and ns.db.zoneBoardNear == false) end
@@ -355,7 +358,10 @@ function ZoneBoard:List(zone, now)
         local grind = ns.Grinding
         local list = { zone = zone, stamp = stamp, entries = {}, leftOut = {} }
         local byName = {}
-        for _, mob in pairs(grind and grind:Mobs().all or {}) do Collect(zone, list, byName, mob) end
+        -- The kept spots do: a list a few kills old names the same mobs,
+        -- and laying them all out again here hitched on a 20th kill.
+        local mobs = grind and ((grind.Kept and grind:Kept()) or grind:Mobs())
+        for _, mob in pairs(mobs and mobs.all or {}) do Collect(zone, list, byName, mob) end
         self.list = Finish(list)
         self.building = nil
         return self.list
@@ -364,13 +370,46 @@ function ZoneBoard:List(zone, now)
     return self.list and self.list.zone == zone and self.list or nil
 end
 
+--- The mob spots were laid out again: the board shows them.
+function ZoneBoard.OnMobs()
+    ZoneBoard.worth = nil
+    Redraw()
+end
+
+--- Ask for the mob spots as they are now, over frames. Called where the
+--- player would see a change (a new zone, the board opening, login), never
+--- on a redraw, so killing does not keep them being laid out.
+function ZoneBoard:Freshen()
+    local grind = ns.Grinding
+    if not (ZoneBoard.IsOn() and grind and grind.MobsSoon) then return end
+    grind:MobsSoon(ZoneBoard.OnMobs)
+end
+
 --- Lay out the zone's list over frames.
 function ZoneBoard:Build(zone, stamp)
     if self.building == stamp then return end
     self.building = stamp
     local grind = ns.Grinding
-    local all = grind and grind:Mobs().all or {}
-    -- Grinding:Mobs may have moved its stamp while it laid out.
+    -- The kept spots, however old (Freshen lays them out again over
+    -- frames and the board is drawn again then). With none yet the board
+    -- waits for them.
+    local mobs = grind and grind.Kept and grind:Kept()
+    if grind and not mobs then
+        if grind.MobsSoon then
+            mobs = grind:MobsSoon(ZoneBoard.OnMobs)
+        else
+            mobs = grind:Mobs()
+        end
+        if not mobs then
+            self.building = nil
+            return
+        end
+    end
+    -- More than kills moved (the hide list, new data): the old spots show
+    -- until the new ones are ready.
+    if grind and grind.KeptFits and not grind:KeptFits() then self:Freshen() end
+    local all = mobs and mobs.all or {}
+    -- Laying the spots out may have moved the stamp.
     stamp = Stamp(zone)
     self.building = stamp
     local keys = {}
@@ -759,11 +798,22 @@ function ZoneBoard:OnEnable()
         if ZoneBoard.hunt and zone and ZoneBoard.hunt.zone ~= zone then ZoneBoard:StopHunt() end
         ZoneBoard.worth = nil
         if ZoneBoard.IsOn() and ns.ZoneBoardUI and ns.ZoneBoardUI.Shown and ns.ZoneBoardUI:Shown() then
+            ZoneBoard:Freshen()
             ZoneBoard:List(zone)
         end
         Redraw()
     end)
-    ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function() ZoneBoard:Watch() end)
+    local warmed = false
+    ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function()
+        ZoneBoard:Watch()
+        -- The mob spots, laid out over frames a little after login, so a
+        -- 20th kill or the board opening finds them ready.
+        if warmed then return end
+        warmed = true
+        if type(C_Timer) == "table" and type(C_Timer.After) == "function" then
+            C_Timer.After(ZoneBoard.WARM, function() ZoneBoard:Freshen() end)
+        end
+    end)
     ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", function()
         local hunt = ZoneBoard.hunt
         if hunt and hunt.moveOn then

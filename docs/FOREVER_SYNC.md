@@ -168,5 +168,28 @@ Copied over since, one at a time:
   Not taken: `bd73884` (a launcher needs another library), `564cda0` and
   `d12dbff` (built on Forever's newer window, which Era's has not caught up to).
 
+- Catch-up of 2026-12-06, Forever main up to `7135811`: `7fdf6fa`,
+  `994e815`, `198d710`, `695dab8`, `cb9312a`, `1bddf15`, `ce5c083`,
+  `4473953`, `0ccdedf`, `836cc69`, `83531a6`, `4ad9f02`, `c1b7c6d`,
+  `6393596`, `df57253`, `b3e7711`, `4905636`, `d306626`, `ee018e1`,
+  `f3bdbd8`, `8381193` (bug pass fixes); `17262ea`, `19e6b5a`, `b24a5ea`,
+  `da99104` Rankings' Near My Level and building over frames; `36d2f1b`
+  names as you type (on the General page); `bf6d35e`, `ed75772`,
+  `5d253bc`, `15574e4`; `b39fc25` and `f0a7d53` Grow Upward (a tick box);
+  `a9c3096`, `3f46d36`, `4fe0081`, `a577929`, `10dc87a`, `a2e39f2`,
+  `fe12f51` lighter work after login and loot; `bd2346f` Run Recap as a
+  drop-down (no Stays choice); `779883c`, `6d2b321` My Data Only (General
+  page); `c12bcd9`, `60ea2b5`, `1140201` Kill Time (Map page); `ce9f906`,
+  `05f1570`, `0869dd7` and the Zone Board part of `e134dba`: click a mob on
+  the Zone Board to target it (tick boxes in the Map page's second
+  column). Not taken: `5d12fe2` (Classic's fishing bar differs),
+  `2894895` Move Windows, `b5c92b4` lure greying, Restore Defaults,
+  `6218135` and `1a81ad0` (need Forever's words over the world),
+  `39cf2d0` (Classic's database differs too much), `d8b0148`, `8ea7413`
+  and `4f59fbc` (Zone Board looks still to be checked on Classic), the
+  shared look files, travel, Rares and Treasures, Farm HUD, Slim Bar, Home,
+  Grind to 60 and Level Up, Polestar, Forever's data and recipients, and
+  release and tooling work.
+
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
