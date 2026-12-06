@@ -18,6 +18,11 @@
 --   5. Never touched in a fight: put away as a fight starts, a row hovered
 --      in a fight gets nothing, and the board can still hide.
 --   6. The words are in every language; Settings has the three switches.
+--   7. The alert: a sound and a "Next target:" line only when the click
+--      found the mob; Mute All Sounds and the switch quiet the sound; Only
+--      Me prints, My Group goes to the raid, else the party, else the
+--      player's own chat, Say says it; once per mob in QUIET seconds;
+--      nothing in a fight or on a Shift click; Settings has both rows.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("zoneboardtarget")
@@ -207,7 +212,8 @@ Click(button)
 check("a left-click targets the mob", env.world.target and env.world.target.name == name1)
 check("and picks its row", UI.picks.finish == name1, UI.picks.finish)
 check("and puts a skull on it", #marks == 1 and marks[1][1] == "target" and marks[1][2] == 8)
-check("no chat line when it is found", #env.chat == 0, env.chat[1])
+local function Missed() return table.concat(env.chat, "\n"):find("close enough", 1, true) ~= nil end
+check("no not close enough line when it is found", not Missed(), env.chat[1])
 check("no protected function is called from our Lua", #protected == 0, table.concat(protected, ", "))
 -- Clicked again with the skull on: "!8" keeps it on.
 Click(button)
@@ -220,7 +226,7 @@ local unitNameWas = _G.UnitName
 _G.UnitName = function() return "rot hide gnoll " end
 env.chat = {}
 Click(button)
-check("found by the game: never the not close enough line", #env.chat == 0, env.chat[1])
+check("found by the game: never the not close enough line", not Missed(), env.chat[1])
 _G.UnitName = unitNameWas
 
 -- Nothing near.
@@ -428,5 +434,159 @@ for _, key in ipairs({ "zoneBoardTarget", "zoneBoardSkull", "zoneBoardPing" }) d
     -- Classic: a tick box, and no Restore Defaults list to clear.
     check("Settings has the " .. key .. " tick box", settings:find("controls." .. key .. " = Widgets.CreateCheckbox", 1, true) ~= nil)
 end
+
+-- 7. The alert.
+UI:Show()
+UI:Draw()
+for i, row in ipairs(UI.rows) do Lay(row, i) end
+local arow = Shown()[1]
+Hover(arow)
+local aname = arow.data.name
+check("armed again for the alert", button:IsShown() and Target.row == arow)
+
+local played, sent = {}, {}
+_G.PlaySound = function(sound, channel) played[#played + 1] = { sound = sound, channel = channel } end
+_G.SendChatMessage = function(text, chatType) sent[#sent + 1] = { text = text, chatType = chatType } end
+local function Fresh()
+    played, sent, env.chat = {}, {}, {}
+    Target.alertAt, Target.missedAt = nil, nil
+end
+local function Said() return table.concat(env.chat, "\n") end
+
+check("Alert Sound is on by default", Target.SoundOn() == true)
+check("Alert in Chat is Only Me by default", Target.ChatMode() == "me" and Target.ChatIndex() == 2)
+
+-- A hit: one sound, one line to the player alone.
+near[aname] = true
+Fresh()
+Click(button)
+check("a hit plays one sound", #played == 1 and played[1].sound == Target.SOUND, #played)
+check("Only Me: one line in the player's own chat",
+    #env.chat == 1 and Said():find(L.Format("Next target: %s", aname), 1, true) ~= nil, Said())
+check("Only Me: the line has the skull icon", Said():find("UI-RaidTargetingIcon_8", 1, true) ~= nil, Said())
+check("Only Me: nothing goes to other players", #sent == 0, #sent)
+
+-- A burst of clicks on the same mob: one alert.
+Click(button)
+Click(button)
+check("a burst of clicks alerts once", #played == 1 and #env.chat == 1, #played .. " " .. #env.chat)
+Target.alertAt = Target.alertAt - Target.QUIET - 1
+Click(button)
+check("after the hold it alerts again", #played == 2 and #env.chat == 2, #played .. " " .. #env.chat)
+
+-- A miss: no sound, no alert, only the old line.
+near[aname] = nil
+Fresh()
+Click(button)
+check("a miss plays no sound", #played == 0, #played)
+check("a miss writes no Next target line", not Said():find("Next target", 1, true), Said())
+check("a miss still says not close enough", Said():find("close enough", 1, true) ~= nil, Said())
+near[aname] = true
+
+-- A shift-click ran no macro: nothing.
+_G.IsModifierKeyDown = function() return true end
+Fresh()
+Click(button)
+check("a shift-click plays nothing and says nothing", #played == 0 and #env.chat == 0 and #sent == 0)
+_G.IsModifierKeyDown = nil
+
+-- A right-click is the menu, not an alert.
+local menuWas = UI.RowMenu
+UI.RowMenu = function() end
+Fresh()
+Click(button, "RightButton")
+check("a right-click sends no alert", #played == 0 and #env.chat == 0 and #sent == 0)
+UI.RowMenu = menuWas
+
+-- Mute All Sounds quiets the sound, never the line.
+ns.SharedChoices:SetMute(true)
+Fresh()
+Click(button)
+check("Mute All Sounds: no sound", #played == 0, #played)
+check("Mute All Sounds: the line still shows", #env.chat == 1, #env.chat)
+ns.SharedChoices:SetMute(false)
+
+-- The switch off: no sound.
+Target:SetSound(false)
+check("Alert Sound off is saved as false", ns.db.zoneBoardAlertSound == false)
+Fresh()
+Click(button)
+check("Alert Sound off: no sound", #played == 0, #played)
+Target:SetSound(true)
+check("Alert Sound on is saved as nothing", ns.db.zoneBoardAlertSound == nil)
+
+-- Off: no line anywhere, the sound stays.
+Target:SetChat("off")
+Fresh()
+Click(button)
+check("Alert in Chat off: no line", #env.chat == 0 and #sent == 0, Said())
+check("Alert in Chat off: the sound still plays", #played == 1, #played)
+
+-- My Group: alone, the player's own chat; party; raid.
+Target:SetChat(3)
+check("the third choice is My Group", ns.db.zoneBoardAlertChat == "group")
+Fresh()
+Click(button)
+check("My Group alone: the player's own chat", #env.chat == 1 and #sent == 0, #sent)
+_G.IsInGroup = function() return true end
+_G.IsInRaid = function() return false end
+Fresh()
+Click(button)
+check("My Group in a party: to the party", #sent == 1 and sent[1].chatType == "PARTY", sent[1] and sent[1].chatType)
+check("the party line is the skull tag and the words",
+    sent[1] and sent[1].text == "{rt8} " .. L.Format("Next target: %s", aname), sent[1] and sent[1].text)
+check("a party line is not also printed", #env.chat == 0, Said())
+_G.IsInRaid = function() return true end
+Fresh()
+Click(button)
+check("My Group in a raid: to the raid", #sent == 1 and sent[1].chatType == "RAID", sent[1] and sent[1].chatType)
+_G.IsInRaid, _G.IsInGroup = nil, nil
+
+-- Say.
+Target:SetChat("say")
+Fresh()
+Click(button)
+check("Say: to /say", #sent == 1 and sent[1].chatType == "SAY", sent[1] and sent[1].chatType)
+
+-- A name with a bar or a new line can't break the line sent.
+Fresh()
+Target:Alert("Bad|cffff0000Name\n/x")
+check("a bar or new line is cut from the name", sent[1] and not sent[1].text:find("|", 1, true)
+    and not sent[1].text:find("\n", 1, true), sent[1] and sent[1].text)
+
+-- The game won't send: nothing breaks.
+_G.SendChatMessage = function() error("blocked") end
+Fresh()
+check("a refused send raises nothing", (pcall(Click, button)))
+_G.SendChatMessage = function(text, chatType) sent[#sent + 1] = { text = text, chatType = chatType } end
+
+-- Never in a fight, even if PostClick ran.
+fighting = true
+Fresh()
+Target:OnClicked("LeftButton", false)
+check("nothing is sent or played in a fight", #sent == 0 and #played == 0, #sent)
+fighting = false
+
+Target:SetChat("me")
+check("Only Me is saved as nothing", ns.db.zoneBoardAlertChat == nil)
+check("the choices read in order", table.concat(Target.ChatNames(), ",")
+    == table.concat({ L["Off"], L["Only Me"], L["My Group"], L["Say"] }, ","))
+
+-- Settings and words.
+for _, word in ipairs({ "Alert Sound:", "Plays a short sound when a click targets a mob.", "Alert in Chat:",
+    'Writes \\"Next target:\\" and the mob\'s name in chat when a click targets it.',
+    "Only Me", "My Group", "Say", "Next target: %s" }) do
+    for _, code in ipairs({ "deDE", "frFR", "esES", "ruRU", "zhCN" }) do
+        local file = io.open(lfs_cwd .. "/Locale/" .. code .. ".lua", "r")
+        local text = file and file:read("*a") or ""
+        if file then file:close() end
+        check(code .. " has " .. word, text:find('L["' .. word .. '"] =', 1, true) ~= nil)
+    end
+end
+-- Classic: a tick box and a drop-down, and no Restore Defaults list.
+check("Settings has the Alert Sound tick box",
+    settings:find("controls.zoneBoardAlertSound = Widgets.CreateCheckbox", 1, true) ~= nil)
+check("Settings has the Alert in Chat choice",
+    settings:find("controls.zoneBoardAlertChat = Widgets.CreateChoice", 1, true) ~= nil)
 
 suite.done()

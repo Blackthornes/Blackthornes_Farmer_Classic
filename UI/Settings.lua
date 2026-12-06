@@ -1747,6 +1747,27 @@ function SettingsUI:BuildMapPage()
     end, false)
     controls.zoneBoardPing:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- A sound and a "Next target:" line when a click finds the mob
+    -- (UI/ZoneBoardTarget.lua; the owner said build it, 2026-11-29).
+    -- Sound on, chat to the player alone unless picked.
+    local alertSoundRow = pages:Row("map", 2, L["Alert Sound:"],
+        L["Plays a short sound when a click targets a mob."])
+    controls.zoneBoardAlertSound = Widgets.CreateCheckbox(alertSoundRow, L["On"], function(checked)
+        if ns.ZoneBoardTarget then ns.ZoneBoardTarget:SetSound(checked) end
+    end, true)
+    controls.zoneBoardAlertSound:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local alertChatRow = pages:Row("map", 2, L["Alert in Chat:"],
+        L["Writes \"Next target:\" and the mob's name in chat when a click targets it."])
+    local chatNames = ns.ZoneBoardTarget.ChatNames()
+    controls.zoneBoardAlertChat = Widgets.CreateChoice(alertChatRow, {
+        min = 1, max = #ns.ZoneBoardTarget.CHATS, step = 1, value = ns.ZoneBoardTarget.ChatIndex(),
+        format = function(index) return chatNames[index] end,
+        onChange = function(index) ns.ZoneBoardTarget:SetChat(index) end,
+    })
+    ns.SettingsPages.FitStepper(controls.zoneBoardAlertChat, chatNames)
+    controls.zoneBoardAlertChat:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     local leftOutRow = pages:Row("map", 2, L["Left Out:"], nil)
     local leftOut = Theme.CreateLabel(leftOutRow, "small", "muted")
     leftOut:SetPoint("TOPLEFT", CONTROL_X, -4)
@@ -2020,6 +2041,15 @@ function SettingsUI:Refresh()
             controls.zoneBoardSkull:SetDisabled(not (zoneOn and targetOn))
             controls.zoneBoardPing:SetChecked(target.PingOn())
             controls.zoneBoardPing:SetDisabled(not (zoneOn and targetOn and target.CanPing()))
+            if controls.zoneBoardAlertSound then
+                controls.zoneBoardAlertSound:SetChecked(target.SoundOn())
+                controls.zoneBoardAlertSound:SetDisabled(not (zoneOn and targetOn))
+            end
+            local chat = controls.zoneBoardAlertChat
+            if chat then
+                chat:SetValue(target.ChatIndex(), true)
+                if chat.SetEnabled then chat:SetEnabled(zoneOn and targetOn) end
+            end
         end
         if controls.zoneBoardShow and controls.zoneBoardShow.SetEnabled then
             controls.zoneBoardShow:SetEnabled(zoneOn)

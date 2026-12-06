@@ -42,6 +42,10 @@ local L = ns.L
 --
 -- The button never covers the row's heat map eye, so the eye keeps its
 -- clicks, and it passes the mouse wheel on to the board.
+--
+-- A click that finds the mob also plays a short sound and writes "Next
+-- target:" and its name in chat ("Alert Sound:", "Alert in Chat:"; the
+-- owner said build it, 2026-11-29). See ZoneTarget:Alert.
 
 local ZoneTarget = ns.NewModule("ZoneBoardTarget")
 ns.ZoneBoardTarget = ZoneTarget
@@ -127,6 +131,52 @@ function ZoneTarget.MarkLine()
     local right = ZoneTarget.MarkRight()
     if not right then return nil end
     return cmd .. " [@target,harm,nodead] " .. (right == "set" and "!" or "~") .. ZoneTarget.SKULL
+end
+
+--- On unless unticked: a short sound when a click targets a mob.
+function ZoneTarget.SoundOn() return not (ns.db and ns.db.zoneBoardAlertSound == false) end
+
+-- Where the "Next target:" line goes, in the order Settings shows them.
+-- "me" (the first choice) is saved as nil, so nothing goes to other
+-- players until the player picks it.
+ZoneTarget.CHATS = { "off", "me", "group", "say" }
+local CHAT_WORDS = { off = "Off", me = "Only Me", group = "My Group", say = "Say" }
+
+--- "off", "me", "group" or "say".
+function ZoneTarget.ChatMode()
+    local mode = ns.db and ns.db.zoneBoardAlertChat
+    if mode == "off" or mode == "group" or mode == "say" then return mode end
+    return "me"
+end
+
+--- The choices' words, in the player's language.
+function ZoneTarget.ChatNames()
+    local names = {}
+    for i, mode in ipairs(ZoneTarget.CHATS) do names[i] = L[CHAT_WORDS[mode]] end
+    return names
+end
+
+--- The place of the saved choice in CHATS.
+function ZoneTarget.ChatIndex()
+    local mode = ZoneTarget.ChatMode()
+    for i, m in ipairs(ZoneTarget.CHATS) do if m == mode then return i end end
+    return 2
+end
+
+function ZoneTarget:SetSound(on)
+    if not ns.db then return end
+    if on then ns.db.zoneBoardAlertSound = nil else ns.db.zoneBoardAlertSound = false end
+end
+
+--- Takes a mode or its place in CHATS.
+function ZoneTarget:SetChat(mode)
+    if not ns.db then return end
+    if type(mode) == "number" then mode = ZoneTarget.CHATS[mode] end
+    if mode == "off" or mode == "group" or mode == "say" then
+        ns.db.zoneBoardAlertChat = mode
+    else
+        ns.db.zoneBoardAlertChat = nil
+    end
 end
 
 function ZoneTarget:SetOn(on)
@@ -216,6 +266,66 @@ function ZoneTarget:SayMissed(name)
     return true
 end
 
+--------------------------------------------------------------------------------
+-- The alert when a click finds the mob (the owner said build it,
+-- 2026-11-29, from a mockup whose words he approved): a short sound and a
+-- "Next target:" line, to the player alone, the group or /say.
+--------------------------------------------------------------------------------
+
+-- A short sound from the game's own (the map ping's).
+ZoneTarget.SOUND = 3175
+-- The skull as a chat tag ("{rt8}" reads as the skull on every client)
+-- and as the icon for a line only the player sees.
+ZoneTarget.SKULL_TAG = "{rt8}"
+ZoneTarget.SKULL_ICON = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:0|t"
+
+--- The chat a "My Group" or "Say" line goes to now: "RAID", "PARTY" or
+--- "SAY"; nil means the player's own chat ("My Group" alone, or a group
+--- the game won't tell us about).
+function ZoneTarget.Channel(mode)
+    if mode == "say" then return "SAY" end
+    if mode ~= "group" then return nil end
+    if Flag("IsInRaid") then return "RAID" end
+    if Flag("IsInGroup") then return "PARTY" end
+    return nil
+end
+
+local function Send(text, chatType)
+    local fn = rawget(_G, "SendChatMessage")
+    if type(fn) ~= "function" then
+        local info = rawget(_G, "C_ChatInfo")
+        fn = type(info) == "table" and info.SendChatMessage or nil
+    end
+    if type(fn) ~= "function" then return false end
+    return (pcall(fn, text, chatType))
+end
+
+--- The sound and the chat line for a mob a click just targeted. Only from
+--- the click's own PostClick (the game lets a click send to /say), never
+--- in a fight, and once per mob in QUIET seconds.
+function ZoneTarget:Alert(name)
+    if Fighting() then return false end
+    local now = Now()
+    if self.alertName == name and self.alertAt and now - self.alertAt < self.QUIET then return false end
+    self.alertName, self.alertAt = name, now
+
+    if self.SoundOn() and not (ns.Muted and ns.Muted()) and type(rawget(_G, "PlaySound")) == "function" then
+        pcall(PlaySound, self.SOUND, "Master")
+    end
+
+    local mode = self.ChatMode()
+    if mode == "off" then return true end
+    -- A bar or a new line in a name would break the line the game sends.
+    local clean = tostring(name or ""):gsub("[|\r\n]", "")
+    local chatType = self.Channel(mode)
+    if chatType then
+        Send(self.SKULL_TAG .. " " .. L.Format("Next target: %s", clean), chatType)
+    else
+        ns.Print(self.SKULL_ICON .. " " .. L.Format("Next target: %s", clean))
+    end
+    return true
+end
+
 --- Runs after the secure button's own click (the macro has already run).
 --- Only reads and picks: it never calls a protected function.
 function ZoneTarget:OnClicked(mouse, down)
@@ -234,7 +344,12 @@ function ZoneTarget:OnClicked(mouse, down)
     local mod = rawget(_G, "IsModifierKeyDown")
     if type(mod) == "function" and select(2, pcall(mod)) == true then return end
     if mouse ~= "LeftButton" then return end
-    if self.HasTarget() == false then self:SayMissed(data.name) end
+    local found = self.HasTarget()
+    if found == false then
+        self:SayMissed(data.name)
+    elseif found == true then
+        self:Alert(data.name)
+    end
 end
 
 function ZoneTarget:OnDoubleClicked()
