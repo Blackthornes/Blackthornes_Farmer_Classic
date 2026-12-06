@@ -5,6 +5,14 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "0.14.0", lines = {
+        "Kill Time shows how long you take to kill a mob.",
+        "Click a mob on the Zone Board to target it.",
+        "Run Recap can be a card, a chat line or off.",
+        "Kills & Loot can grow upward.",
+        "The way there walks around zones too high for you.",
+        "The way there leads a ghost back to its body.",
+    } },
     { version = "0.13.0", lines = {
         "Gather Route plans a short loop through your herb and ore spots.",
         "A session timer sits under Kills & Loot.",
@@ -15,8 +23,5 @@ ns.WHATS_NEW = {
     } },
     { version = "0.11.0", lines = {
         "The Top 15 window can be dragged anywhere and remembers its place.",
-    } },
-    { version = "0.10.0", lines = {
-        "A new fishing panel shows your session, your spot and every fish you've caught.",
     } },
 }
