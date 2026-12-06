@@ -41,6 +41,7 @@ Transfer.MAX_RECORDS = 20000     -- per section, per part
 Transfer.MAX_COUNT = 1e8         -- no real tally reaches this
 Transfer.MAX_PER_CORPSE = 1000   -- items in a drop record, per corpse
 Transfer.STEP = 24000            -- bytes of text worked per frame
+Transfer.DECODE_STEP = 2000      -- table entries decoded per frame
 
 local CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 local ENCODE, DECODE = {}, {}
@@ -95,7 +96,7 @@ local function Encode64(text, done)
 end
 
 --- Text from base 64, checked as it goes.
-local function Decode64(text, done)
+local function Decode64(text, done, progress)
     if #text % 4 ~= 0 then done(nil) return end
     local pieces, groups = {}, #text / 4
     local per = math.floor(Transfer.STEP / 3)
@@ -120,6 +121,7 @@ local function Decode64(text, done)
             out[#out + 1] = piece
         end
         pieces[#pieces + 1] = table.concat(out)
+        if progress then progress(step / steps) end
     end, function() done((not bad) and table.concat(pieces) or nil) end)
 end
 Transfer.Encode64, Transfer.Decode64 = Encode64, Decode64
@@ -313,10 +315,41 @@ end
 
 function Transfer.LedgerKey(id) return "import:" .. id end
 
+--- The id, part and parts a pasted line names, read from its start only;
+--- nil when it is not a Farmer line. Nothing is checked past the header.
+function Transfer.Header(text)
+    if type(text) ~= "string" then return nil end
+    local id, n, of = text:sub(1, 64):match("^" .. Transfer.PREFIX .. ":(%x+):(%d+)/(%d+):")
+    n, of = tonumber(n), tonumber(n and of)
+    if not (id and n and of and #id >= 6 and #id <= 16 and n >= 1 and n <= of and of <= 100) then return nil end
+    return id, n, of
+end
+
+--- What was pasted, as one line per part: spaces and line breaks dropped,
+--- cut where each "BFR1:" starts (":" is never in base 64, so a body can't
+--- hold one). Text before the first is kept as its own piece, so junk is
+--- still explained.
+function Transfer.Split(text)
+    local pieces = {}
+    if type(text) ~= "string" then return pieces end
+    text = text:gsub("%s+", "")
+    local mark = Transfer.PREFIX .. ":"
+    local start = 1
+    while start <= #text do
+        local at = text:find(mark, start + 1, true)
+        pieces[#pieces + 1] = text:sub(start, (at or #text + 1) - 1)
+        if not at then break end
+        start = at
+    end
+    return pieces
+end
+
 --- Read, check and measure a pasted string without changing anything.
 -- `done(plan)` or `done(nil, why)`. A plan: { id, part, of, at, list, sections
--- = { [key] = { records, new, rise } }, skipped }.
-function Transfer:Parse(text, done)
+-- = { [key] = { records, new, rise } }, skipped }. `progress(share)`, if
+-- given, hears how far along it is, 0 to 1, as each frame's work ends.
+function Transfer:Parse(text, done, progress)
+    local function Far(share) if progress then progress(share) end end
     if type(text) ~= "string" then return done(nil, L["Nothing pasted."]) end
     text = text:gsub("%s+", "")
     if text == "" then return done(nil, L["Nothing pasted."]) end
@@ -333,27 +366,36 @@ function Transfer:Parse(text, done)
     end
 
     -- Checksum first: a half-copied string stops here.
+    -- Shares of the work, roughly as long as each takes.
     local hash, pos = 5381, 1
-    Steps(math.ceil(#body / Transfer.STEP), 1, function()
+    local sumSteps = math.ceil(#body / Transfer.STEP)
+    Steps(sumSteps, 1, function(step)
         hash = Roll(hash, body:sub(pos, pos + Transfer.STEP - 1))
         pos = pos + Transfer.STEP
+        Far(0.1 * step / sumSteps)
     end, function()
         if Comm.ToBase36(hash) ~= sum then
             return done(nil, L["Part of the text got lost in copying. Copy the whole line again."])
         end
         Decode64(body, function(raw)
             if not raw then return done(nil, L["That text is damaged."]) end
-            local ok, payload = Serialize.Decode(raw)
-            if not (ok and type(payload) == "table" and payload.v == 1 and payload.id == id
-                and type(payload.s) == "table") then
-                return done(nil, L["That text is from a version of Farmer this one can't read."])
-            end
-            self:Measure(payload, id, n, of, done)
-        end)
+            -- The decode too is worked a slice a frame (it took 7 to 12 ms
+            -- in one frame for a part of about 190 KB).
+            Serialize.DecodeInSteps(raw, Transfer.DECODE_STEP, function(fn)
+                if Parts.InCombat() then C_Timer.After(2, fn) else C_Timer.After(0, fn) end
+            end, function(ok, payload)
+                if not (ok and type(payload) == "table" and payload.v == 1 and payload.id == id
+                    and type(payload.s) == "table") then
+                    return done(nil, L["That text is from a version of Farmer this one can't read."])
+                end
+                Far(0.5)
+                self:Measure(payload, id, n, of, done, function(share) Far(0.5 + 0.5 * share) end)
+            end)
+        end, function(share) Far(0.1 + 0.3 * share) end)
     end)
 end
 
-function Transfer:Measure(payload, id, n, of, done)
+function Transfer:Measure(payload, id, n, of, done, progress)
     local held = ns.db.shareIn and ns.db.shareIn[Transfer.LedgerKey(id)]
     local credit = type(held) == "table" and type(held.credit) == "table" and held.credit or {}
 
@@ -410,11 +452,12 @@ function Transfer:Measure(payload, id, n, of, done)
         if rise > 0 or not (type(store) == "table" and store[key] ~= nil) then
             plan.list[#plan.list + 1] = { section = section, key = key, record = record }
         end
+        if progress and (index % Share.SLICE == 0 or index == #candidates) then progress(index / #candidates) end
     end, function() done(plan) end)
 end
 
---- What a plan would do, in words.
-function Transfer.Describe(plan)
+--- What a plan would do, in words. `head`, if given, is the first line.
+function Transfer.Describe(plan, head)
     local lines, total = {}, 0
     for _, section in ipairs(SECTIONS) do
         local t = plan.sections[section.key]
@@ -425,7 +468,7 @@ function Transfer.Describe(plan)
             lines[#lines + 1] = L.Format("%s: %s (%d new), %s to add", section.label or section.what, records, t.new, counts)
         end
     end
-    local head = L.Format("From %s, %s.",
+    head = head or L.Format("From %s, %s.",
         plan.at and L.Format("data made %s", ShortDate(plan.at)) or L["an unknown date"],
         plan.of > 1 and L.Format("part %d of %d", plan.part, plan.of) or L["all of it"])
     if #lines == 0 then lines[1] = L["Nothing in it could be read."] end
@@ -438,10 +481,46 @@ function Transfer.Describe(plan)
     return head .. "\n" .. table.concat(lines, "\n"), total
 end
 
---- Take a measured plan in. `done(records)`.
+--- Parts read one by one (Parse), as one plan to show: every list after
+--- the other in part order, the counts added up. Parts hold different
+--- records, so their sums don't overlap. Nothing is copied but the lists.
+function Transfer.Combine(plans)
+    local all = { list = {}, sections = {}, skipped = 0 }
+    for _, section in ipairs(SECTIONS) do all.sections[section.key] = { records = 0, new = 0, rise = 0 } end
+    for _, plan in ipairs(plans) do
+        all.id, all.of = all.id or plan.id, all.of or plan.of
+        if plan.at and (not all.at or plan.at > all.at) then all.at = plan.at end
+        for _, item in ipairs(plan.list) do all.list[#all.list + 1] = item end
+        for key, t in pairs(plan.sections) do
+            local into = all.sections[key]
+            if into then
+                into.records, into.new, into.rise = into.records + t.records, into.new + t.new, into.rise + t.rise
+            end
+        end
+        all.skipped = all.skipped + (plan.skipped or 0)
+    end
+    all.part = #plans == 1 and plans[1].part or nil
+    return all
+end
+
+--- The names every part's records were given (Share.NamesHere), as one
+--- table handed to each part, so a later part's Apply keeps an earlier's.
+function Transfer.ShareNames(plans)
+    local names = {}
+    for _, plan in ipairs(plans) do
+        for name, chosen in pairs(type(plan.names) == "table" and plan.names or {}) do
+            if names[name] == nil then names[name] = chosen end
+        end
+    end
+    for _, plan in ipairs(plans) do plan.names = names end
+    return names
+end
+
+--- Take a measured plan in. `done(records)`. `progress(share)`, if given,
+--- hears how far along it is as each frame's work ends.
 --- While another Apply or a Remove is still being worked through it is
 --- `done(nil, "busy")`: nothing was taken, so the caller keeps the plan.
-function Transfer:Apply(plan, done)
+function Transfer:Apply(plan, done, progress)
     if self.applying or next(self.removing) then return done(nil, "busy") end
     self.applying = true
 
@@ -468,6 +547,7 @@ function Transfer:Apply(plan, done)
         local own = Parts.OwnRecord(section, store, key, record)
         Share.Merge(section.spec, own, record, credit[key])
         taken = taken + 1
+        if progress and (index % Share.SLICE == 0 or index == #plan.list) then progress(index / #plan.list) end
     end, function()
         self.applying = nil
         Share:Changed()
