@@ -595,15 +595,16 @@ function Tracker:Record(mobName, guid, items, quantities, copper, place, haul, s
             -- dropped, so the tally has it, but it is not yours unless you
             -- win it, so the session's loot leaves it out.
             local yours = quantity - (tonumber(locked[name]) or 0)
-            if yours > 0 then
-                given[name] = (given[name] or 0) + yours
-            end
             -- In a group the window shows loot that may go to someone else,
-            -- so the session waits for the game's "You receive loot" line
-            -- (Tracker:OnLootChat). That covers a roll you win too.
+            -- so the session and the kill goal wait for the game's "You
+            -- receive loot" line (Tracker:OnLootChat). That covers a roll you
+            -- win too. The game does not always mark a rolled slot locked by
+            -- the time the window is read (a player's boss loot all counted,
+            -- 2026-11-28), so nothing here trusts the window while grouped.
             if grouped then
-                self:Pend(name, mobName)
+                self:Pend(name, mobName, corpse)
             elseif yours > 0 then
+                given[name] = (given[name] or 0) + yours
                 self:GiveYou(name, mobName, yours)
             end
         end
@@ -663,8 +664,13 @@ function Tracker:Record(mobName, guid, items, quantities, copper, place, haul, s
     -- The kill goal counts it, with what it gave (Logic/KillGoal.lua). A
     -- skinning window is never a kill and its leather never a drop there.
     if ns.KillGoal and not skinning then
+        -- Grouped, the window's coin is the whole drop and its haul may be
+        -- someone else's: the goal takes your share and your items from the
+        -- game's lines instead (OnMoneyChat, OnLootChat).
+        local goalCopper, goalHaul = newKill and copper or 0, newKill and haul or nil
+        if grouped then goalCopper, goalHaul = 0, nil end
         local ok, err = pcall(ns.KillGoal.Corpse, ns.KillGoal, mobName, corpse, newKill, given,
-            newKill and copper or 0, newKill and haul or nil)
+            goalCopper, goalHaul)
         if not ok then ns.Debug("kill goal:", tostring(err)) end
     end
     -- Plates of the same mob show the new count (UI/KillPlates.lua).
@@ -793,6 +799,14 @@ local function Now()
     return (type(GetTime) == "function" and GetTime()) or 0
 end
 
+--- Grouped, the game said `name` is yours: the kill goal takes it now. `corpse` is the tracker's table for the corpse it came off.
+function Tracker:Received(name, mobName, count, corpse)
+    if ns.KillGoal and type(corpse) == "table" and mobName then
+        local ok, err = pcall(ns.KillGoal.Corpse, ns.KillGoal, mobName, corpse, false, { [name] = count })
+        if not ok then ns.Debug("kill goal:", tostring(err)) end
+    end
+end
+
 --- Yours: into the session's loot and Stats' gold, under `mobName`.
 function Tracker:GiveYou(name, mobName, count)
     count = tonumber(count) or 0
@@ -807,10 +821,10 @@ end
 
 --- A loot window showed `name` while grouped: it counts once a chat line
 --- says it is yours. A line that came first is taken now.
-function Tracker:Pend(name, mobName)
+function Tracker:Pend(name, mobName, corpse)
     if type(name) ~= "string" then return end
     local now = Now()
-    self.pending[name] = { mob = mobName, at = now }
+    self.pending[name] = { mob = mobName, at = now, corpse = corpse }
     for i = #self.lines, 1, -1 do
         local line = self.lines[i]
         if now - line.at > Tracker.LINE_WAIT then
@@ -818,6 +832,7 @@ function Tracker:Pend(name, mobName)
         elseif line.name == name then
             table.remove(self.lines, i)
             self:GiveYou(name, mobName, line.count)
+            self:Received(name, mobName, line.count, corpse)
         end
     end
 end
@@ -832,6 +847,7 @@ function Tracker:OnLootChat(message)
     local waiting = self.pending[name]
     if waiting and now - (tonumber(waiting.at) or 0) <= Tracker.PEND_FOR then
         self:GiveYou(name, waiting.mob, count)
+        self:Received(name, waiting.mob, count, waiting.corpse)
         if ns.TrackerUI then ns.TrackerUI:Refresh() end
         return true
     end
@@ -891,6 +907,11 @@ function Tracker:OnMoneyChat(message)
     if not copper then return false end
     self.sessionCopper = self.sessionCopper + copper
     if ns.Stats then ns.Stats:Coin(copper) end
+    -- The kill goal takes your share, for the corpse you looted last.
+    if ns.KillGoal and ns.KillGoal.Coin then
+        local ok, err = pcall(ns.KillGoal.Coin, ns.KillGoal, copper, self.current)
+        if not ok then ns.Debug("kill goal:", tostring(err)) end
+    end
     if ns.TrackerUI then ns.TrackerUI:Refresh() end
     return true
 end
