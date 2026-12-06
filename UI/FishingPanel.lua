@@ -48,7 +48,8 @@ local function PriceOf(name)
     if not (Value and name) then return 0 end
     local ok, price = pcall(function()
         local id = Value:ItemID(name)
-        return id and Value:UnitPrice(id) or 0
+        -- A trunk or a crate counts what's inside once you've opened enough.
+        return Value:WorthOf(name, id) or 0
     end)
     return ok and tonumber(price) or 0
 end
