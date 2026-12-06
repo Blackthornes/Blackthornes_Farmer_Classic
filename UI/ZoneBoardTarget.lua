@@ -373,9 +373,57 @@ local function Hover(row, on)
     if board and board.Stripe then board.Stripe(row) end
 end
 
+-- How often the hover checks that the mouse is still on the button.
+ZoneTarget.TIP_CHECK = 0.1
+
+--- Whether the mouse is on the button now. Unreadable counts as on.
+function ZoneTarget:MouseOnButton()
+    local button = self.button
+    if not (button and button:IsShown()) then return false end
+    local over = button.IsMouseOver
+    if type(over) ~= "function" then return true end
+    local ok, value = pcall(over, button)
+    if not ok then return true end
+    return value and true or false
+end
+
+--- Takes our hover off: the tooltip, if it is still ours, and the row's
+--- hover look. Fine in a fight (neither is a secure frame).
+function ZoneTarget:HideTip()
+    local row = self.tipRow
+    self.tipRow = nil
+    if self.watch then self.watch:SetScript("OnUpdate", nil) end
+    if row then Hover(row, false) end
+    local tip = rawget(_G, "GameTooltip")
+    if not tip then return end
+    local owner = type(tip.GetOwner) == "function" and select(2, pcall(tip.GetOwner, tip)) or nil
+    if owner == nil or owner == self.button then tip:Hide() end
+end
+
+--- While the hover is up, check a few times a second that the mouse is
+--- still on the button. In game the button can be hidden or moved with the
+--- mouse on it (a fight starting, the list redrawing), and then no OnLeave
+--- comes, so the tooltip stayed up (2026-12-06).
+function ZoneTarget:WatchTip()
+    if not self.watch then
+        local fn = rawget(_G, "CreateFrame")
+        if type(fn) ~= "function" then return end
+        self.watch = fn("Frame")
+    end
+    local since = 0
+    self.watch:SetScript("OnUpdate", function(_, elapsed)
+        since = since + (elapsed or 0)
+        if since < ZoneTarget.TIP_CHECK then return end
+        since = 0
+        if not ZoneTarget:MouseOnButton() then ZoneTarget:HideTip() end
+    end)
+end
+
 function ZoneTarget:ShowTip()
     local tip, button, row = rawget(_G, "GameTooltip"), self.button, self.row
     if not (tip and button and row and row.data) then return end
+    self.tipRow = row
+    self:WatchTip()
     tip:SetOwner(button, "ANCHOR_RIGHT")
     tip:AddLine(row.data.name, 1, 1, 1)
     tip:AddLine(L["Click to target it."], 1, 1, 1, true)
@@ -401,8 +449,7 @@ function ZoneTarget:MakeButton()
     end)
     button:SetScript("OnLeave", function()
         Hover(ZoneTarget.row, false)
-        local tip = rawget(_G, "GameTooltip")
-        if tip then tip:Hide() end
+        ZoneTarget:HideTip()
         ZoneTarget:Disarm()
     end)
     pcall(button.EnableMouseWheel, button, true)
@@ -462,6 +509,7 @@ end
 
 --- Put the button away (never in a fight; it was put away as it began).
 function ZoneTarget:Disarm()
+    self:HideTip()
     if Fighting() then return false end
     if self.button then self.button:Hide() end
     self.row, self.name = nil, nil
@@ -473,8 +521,11 @@ end
 function ZoneTarget:Follow()
     local button, row = self.button, self.row
     if not (button and button:IsShown() and row) then return end
-    if not self:Ready(row) then self:Disarm(); return end
-    if row.data.name ~= self.name then self:SetMacro(row.data.name) end
+    if not self:Ready(row) or row.data.away then self:Disarm(); return end
+    if row.data.name ~= self.name then
+        self:SetMacro(row.data.name)
+        if self.tipRow then self:ShowTip() end
+    end
     self:Place(row)
 end
 

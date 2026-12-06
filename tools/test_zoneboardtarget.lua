@@ -414,6 +414,81 @@ UI:Draw()
 check("folding the board puts it away", not button:IsShown())
 ns.FoldWindow.IsFolded = folded
 
+-- 5b. The hover goes away the moment the mouse is off the button, even
+-- when no OnLeave comes (in game it stayed up long after, 2026-12-06).
+UI:Show()
+UI:Draw()
+for i, row in ipairs(UI.rows) do Lay(row, i) end
+local over = true
+button.IsMouseOver = function() return over end
+local function Enter()
+    GameTooltip._lines = {}
+    Hover(Shown()[1])
+    button:GetScript("OnEnter")(button)
+end
+local function TipUp() return GameTooltip:IsShown() == true end
+local function Tick()
+    local watch = Target.watch
+    local run = watch and watch:GetScript("OnUpdate")
+    if run then run(watch, 1) end
+end
+
+Enter()
+check("the hover shows with the mouse on the row", TipUp())
+Tick()
+check("and stays while the mouse is there", TipUp())
+
+-- A fight starts with the mouse on the row: the button is put away under
+-- the mouse, and the game sends no OnLeave.
+Target:Disarm()
+check("a fight starting takes the hover off", not TipUp())
+check("and the row's hover look", Shown()[1].hover ~= true)
+
+-- The mouse slips off and no OnLeave comes.
+Enter()
+over = false
+Tick()
+check("the mouse off the button takes the hover off at once", not TipUp())
+check("and the row's hover look with it", Shown()[1].hover ~= true)
+check("nothing is left checking", Target.watch:GetScript("OnUpdate") == nil)
+over = true
+
+-- In a fight the button can't move, but the hover still goes.
+Enter()
+fighting = true
+blocked = {}
+over = false
+Tick()
+check("in a fight the hover still goes", not TipUp())
+check("without touching the secure button", #blocked == 0, table.concat(blocked, ", "))
+fighting = false
+over = true
+Target:Disarm()
+
+-- Someone else's tooltip is left alone.
+Enter()
+GameTooltip.GetOwner = function() return "another frame" end
+Target:Disarm()
+check("a tooltip someone else owns is left up", TipUp())
+GameTooltip.GetOwner = nil
+GameTooltip:Hide()
+
+-- The list redraws under the mouse with another mob on that row.
+Enter()
+local under = Target.row
+local was = under.data
+under.data = { name = "Test Redrawn", zone = ZONE }
+GameTooltip._lines = {}
+Target:Follow()
+check("a redraw moves the click to the new mob",
+    button:GetAttribute("macrotext1"):find("/targetexact Test Redrawn", 1, true) ~= nil)
+check("and the hover names the new mob", GameTooltip._lines[1] == "Test Redrawn", GameTooltip._lines[1])
+under.data = { name = "Somewhere", zone = ZONE, away = true }
+Target:Follow()
+check("a zone row under the mouse takes the button and hover away", not button:IsShown() and not TipUp())
+under.data = was
+UI:Draw()
+
 -- 6.
 for _, word in ipairs({ "Click to target it.", "Double-click to go there. Right-click for more.",
     "No %s close enough to target.", "Click to Target:",
