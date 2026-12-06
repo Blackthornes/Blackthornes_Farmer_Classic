@@ -43,6 +43,15 @@ local function Stub(fields)
 
     function frame:SetScript(script, fn) self._scripts[script] = fn end
     function frame:GetScript(script) return self._scripts[script] end
+    -- As the game's: runs after the script already set, or alone.
+    function frame:HookScript(script, fn)
+        local old = self._scripts[script]
+        if old then
+            self._scripts[script] = function(...) old(...) fn(...) end
+        else
+            self._scripts[script] = fn
+        end
+    end
 
     function frame:GetPoint()
         local p = self._point
@@ -433,6 +442,7 @@ local UI_FILES = {
     "UI/RouteWindow.lua",
     "UI/Stats.lua",
     "UI/SavedFarms.lua",
+    "UI/SearchSuggest.lua",
     "UI/MapMarkers.lua",
     "UI/Heat.lua",
     "UI/GrindPins.lua",

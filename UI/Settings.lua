@@ -767,6 +767,15 @@ function SettingsUI:BuildWindowsPage()
         end)
     controls.openSearch = searchButton
 
+    -- Names under the search box as you type (the owner said build it,
+    -- 2026-11-26). On unless unticked.
+    local namesRow = pages:Row("general", 2, L["Names As You Type:"],
+        L["Shows matching items, mobs and zones under the search box as you type."])
+    controls.searchNames = Widgets.CreateCheckbox(namesRow, L["On"], function(checked)
+        ns.Search.SetSuggestOn(checked)
+    end, true)
+    controls.searchNames:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     local _, rankingsButton = CommandRow(pages, "general", 2, L["Rankings:"], nil, L["Open"], "rankings")
     controls.rankings = rankingsButton
 
@@ -2049,6 +2058,7 @@ function SettingsUI:Refresh()
     controls.sessionTimer:SetChecked(db.sessionTimer == true)
     controls.sessionTimerAutoPause:SetChecked(db.sessionTimerAutoPause ~= false)
     controls.sessionTimerAutoPause:SetDisabled(db.sessionTimer ~= true)
+    controls.searchNames:SetChecked(db.searchNames ~= false)
     controls.seeThrough:SetValue(db.trackerSeeThrough == true and ns.TrackerUI:SeeThroughLevel() or 0, true)
     controls.goalsSeeThrough:SetValue(ns.SeeThrough:Level("goals"), true)
     controls.goalSpotsSeeThrough:SetValue(ns.SeeThrough:Level("places"), true)

@@ -126,6 +126,7 @@ UI\GatherRoute.lua
 UI\RouteWindow.lua
 UI\Stats.lua
 UI\SavedFarms.lua
+UI\SearchSuggest.lua
 UI\MapMarkers.lua
 UI\Heat.lua
 UI\GrindPins.lua
