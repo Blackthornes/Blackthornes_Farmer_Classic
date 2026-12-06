@@ -35,6 +35,7 @@ Data\Zones.lua
 Data\NodeSpots.lua
 Data\Travel.lua
 Data\TravelZones.lua
+Data\TravelPaths.lua
 Data\Data_Mining.lua
 Data\Data_Herbalism.lua
 Data\Data_Cloth.lua
@@ -133,6 +134,7 @@ UI\MapToggle.lua
 UI\Arrow.lua
 UI\TravelCard.lua
 UI\TravelMap.lua
+UI\TravelTrail.lua
 UI\RouteMap.lua
 UI\TooltipShift.lua
 UI\ItemTooltip.lua
