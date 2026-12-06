@@ -371,6 +371,7 @@ local FILES = {
     "Logic/Session.lua",
     "Logic/XP.lua",
     "Logic/Stats.lua",
+    "Logic/KillTime.lua",
     "Logic/KillGoal.lua",
     "Logic/Moments.lua",
     "Logic/Butler.lua",

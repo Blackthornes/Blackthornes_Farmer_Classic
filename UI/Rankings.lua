@@ -28,9 +28,10 @@ local BAR_WIDTH = 46
 -- scrollbar. The same as the search tab's, so the two line up.
 local CHROME = 74
 
-local COLUMN_ORDER = { "rank", "mob", "worth", "basis", "best", "where", "level" }
-local BASE_WIDTH = { rank = 24, mob = 160, worth = 130, basis = 64, best = 130, where = 170, level = 46 }
-local MAX_WIDTH = { mob = 300, worth = 200, basis = 110, best = 240, where = 340 }
+-- KILL TIME (2026-12-03) is this character's own, from Logic/KillTime.lua.
+local COLUMN_ORDER = { "rank", "mob", "worth", "basis", "killTime", "best", "where", "level" }
+local BASE_WIDTH = { rank = 24, mob = 160, worth = 130, basis = 64, killTime = 70, best = 130, where = 170, level = 46 }
+local MAX_WIDTH = { mob = 300, worth = 200, basis = 110, killTime = 110, best = 240, where = 340 }
 
 local FILTERS = {
     { label = L["ALL"], group = false },
@@ -257,7 +258,7 @@ function RankingsUI:Build(frame)
 
     self.headings = {}
     for key, text in pairs({ rank = "#", mob = L["MOB"], worth = L["PER KILL"], basis = L["FROM"],
-        best = L["BEST DROP"], where = L["WHERE"], level = L["LEVEL"] }) do
+        killTime = L["KILL TIME"], best = L["BEST DROP"], where = L["WHERE"], level = L["LEVEL"] }) do
         -- "#" sits over the ranks' right edge; the sort arrow goes before it.
         local label = Theme.CreateLabel(panel, "tiny", "dim", key == "rank" and "RIGHT" or nil)
         label:SetText(text)
@@ -276,6 +277,7 @@ function RankingsUI:Build(frame)
         mob = L["Sort by mob name, A to Z."],
         worth = L["Sort by what a kill is worth, best first."],
         basis = L["Sort by how many you have killed, most first."],
+        killTime = L["Sort by how long a kill takes, fastest first."],
         best = L["Sort by the best drop's name, A to Z."],
         where = L["Sort by where it is, A to Z."],
         level = L["Sort by level, lowest first."],
@@ -516,15 +518,16 @@ end
 
 -- What each heading sorts by, and the ones that start lowest first: rank,
 -- names and level; worth and kills start with the biggest.
-RankingsUI.SORT_KEYS = { rank = true, mob = true, worth = true, basis = true, best = true,
+RankingsUI.SORT_KEYS = { rank = true, mob = true, worth = true, basis = true, killTime = true, best = true,
     where = true, level = true }
-RankingsUI.SORT_STARTS_LOW = { rank = true, mob = true, best = true, where = true, level = true }
+RankingsUI.SORT_STARTS_LOW = { rank = true, mob = true, killTime = true, best = true, where = true, level = true }
 
 local SORT_VALUE = {
     rank = function(entry) return entry.rank end,
     mob = function(entry) return entry.mob end,
     worth = function(entry) return entry.value end,
     basis = function(entry) return entry.kills end,
+    killTime = function(entry) return ns.KillTime and ns.KillTime:Seconds(entry.mob) end,
     best = function(entry) return entry.best and entry.best.name end,
     where = function(entry) return entry.where end,
     level = function(entry) return entry.minLevel end,
@@ -636,6 +639,7 @@ function RankingsUI:CreateRow(row)
 
     row.worth = Theme.CreateLabel(row, "small", "good")
     row.basis = Theme.CreateLabel(row, "small", "muted")
+    row.killTime = Theme.CreateLabel(row, "small", "text")
     row.best = Theme.CreateLabel(row, "small", "muted")
     row.where = Theme.CreateLabel(row, "small", "muted")
     row.level = Theme.CreateLabel(row, "small", "text", "CENTER")
@@ -730,17 +734,21 @@ function RankingsUI:PlaceRow(row)
     row.barFill:SetPoint("LEFT", columns.worth.x, 0)
     Place(row.worth, "worth", BAR_WIDTH + 6, columns.worth.w - BAR_WIDTH - 6)
     Place(row.basis, "basis")
+    Place(row.killTime, "killTime")
     Place(row.best, "best")
     Place(row.where, "where")
     Place(row.level, "level")
 end
 
-local CELLS = { "rank", "mob", "barTrack", "barFill", "worth", "basis", "best", "where", "level" }
+local CELLS = { "rank", "mob", "barTrack", "barFill", "worth", "basis", "killTime", "best", "where", "level" }
 
 --- The texts a mob's row shows, by column; shared by drawing and fitting.
 local function EntryTexts(data)
     local entry = data.entry
     local texts = { mob = ns.Tracker.ShowKey(entry.mob), where = entry.where or "", level = entry.level or "" }
+    -- Blank until this character has 5 clean fights with it.
+    local seconds = ns.KillTime and ns.KillTime:Seconds(entry.mob)
+    texts.killTime = seconds and ns.KillTime.Text(seconds) or ""
 
     if entry.group == "pending" then
         texts.worth = entry.unpriced and L["no prices yet"]
@@ -823,7 +831,7 @@ function RankingsUI:UpdateRow(row, data, index)
     local texts = EntryTexts(data)
     local measured = entry.group == "measured"
 
-    for _, key in ipairs({ "mob", "basis", "best", "where", "level" }) do
+    for _, key in ipairs({ "mob", "basis", "killTime", "best", "where", "level" }) do
         row[key]:SetText(texts[key])
         row[key]:Show()
     end
@@ -1279,7 +1287,7 @@ end
 --- draw at the end has no texts left to measure but the ranks.
 function RankingsUI.Measure(mobs, entry)
     local texts = EntryTexts({ entry = entry })
-    for _, key in ipairs({ "mob", "basis", "best", "where" }) do
+    for _, key in ipairs({ "mob", "basis", "killTime", "best", "where" }) do
         mobs[key] = math.max(mobs[key] or 0, SmallWidth(texts[key]) + 8)
     end
     if texts.worth then

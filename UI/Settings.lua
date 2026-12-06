@@ -1535,6 +1535,14 @@ function SettingsUI:BuildMapPage()
         function() return ns.db.killTooltip ~= false end,
         function(on) ns.KillTooltip:SetEnabled(on) end)
 
+    -- How long this character takes to kill a mob (Logic/KillTime.lua,
+    -- 2026-12-03). No switch of its own: the timing is light.
+    local timeRow = pages:Row("map", 1, L["Kill Time:"],
+        L["Hover a mob to see how long you take to kill it."])
+    controls.killTime = TooltipShiftStepper(timeRow, "killTime",
+        function() return ns.db.killTimeTooltip ~= false end,
+        function(on) ns.KillTooltip:SetKillTimeEnabled(on) end)
+
     -- The three drops worth most a kill, under the count (2026-10-14).
     local dropsRow = pages:Row("map", 1, L["Best Drops:"],
         L["The three drops worth the most from a mob."])
@@ -2013,7 +2021,7 @@ function SettingsUI:Refresh()
     end
     controls.lootBeaconHeight:SetValue(ns.NodeSparkle:LootHeight(), true)
     controls.lootBeaconWidth:SetValue(ns.NodeSparkle:LootWidth(), true)
-    for _, name in ipairs({ "itemTooltip", "itemTooltipCraft", "killTooltip", "killTooltipDrops" }) do
+    for _, name in ipairs({ "itemTooltip", "itemTooltipCraft", "killTooltip", "killTime", "killTooltipDrops" }) do
         local stepper = controls[name]
         stepper:SetValue(ns.TooltipShift:Mode(stepper.isOn(), stepper.shiftKey), true)
     end
