@@ -3463,7 +3463,13 @@ function TrackerUI:KeepBottom()
     if not (frame and self:GrowUpOn()) or self.grouped or self.dragging or self.sizing then return end
 
     local bottom = ns.db.trackerBottom
-    if type(bottom) ~= "number" then return end
+    if type(bottom) ~= "number" then
+        -- None kept (the panel was just put back where it started): the
+        -- bottom it has now is the one to keep.
+        local got, now = pcall(function() return frame:GetBottom() end)
+        if got and type(now) == "number" then ns.db.trackerBottom = now end
+        return
+    end
     local ok, left, height = pcall(function() return frame:GetLeft(), frame:GetHeight() end)
     if not (ok and type(left) == "number" and type(height) == "number") then return end
 

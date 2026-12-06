@@ -517,6 +517,69 @@ Wait(20)
 Stats:Loot("drops", "Strange Gem", 1)
 suite.check("an item with nothing to judge by counts as it is", herbDay.drops == 900000, herbDay.drops)
 
+-- A dear item is not held down for good (bug pass, 2026-12-01: a 100g item
+-- with a 5s vendor price counted as 2g 50s every time, and an item whose
+-- price rose over 10 times and stayed there kept its old price). A price
+-- that looks wild counts low the day it is first seen; the same price
+-- still there on a later day is the item's real worth.
+do
+    AUCTION[99504], VENDOR[99504] = 1000000, 500        -- 100g, 5s at vendor
+    ns.DB:RegisterItem({ name = "Dear Lotus", id = 99504, category = "herb", sources = {} })
+    Wait(20)
+    local day = ns.db.farmStats.days[Stats.DayKey()]
+    local had = day.gather or 0
+    Stats:Loot("gather", "Dear Lotus", 1)
+    suite.check("a dear price first seen counts at the vendor cap",
+        (day.gather or 0) - had == 500 * Stats.WILD_VENDOR, (day.gather or 0) - had)
+    Stats:Loot("gather", "Dear Lotus", 1)
+    suite.check("and again the same day", (day.gather or 0) - had == 2 * 500 * Stats.WILD_VENDOR)
+
+    Wait(86400)
+    day = ns.db.farmStats.days[Stats.DayKey()] or {}
+    had = day.gather or 0
+    Stats:Loot("gather", "Dear Lotus", 1)
+    day = ns.db.farmStats.days[Stats.DayKey()]
+    suite.check("still there a day later, it counts in full",
+        (day.gather or 0) - had == 1000000, (day.gather or 0) - had)
+    suite.check("and is kept as the item's worth", ns.db.farmStats.units[99504] == 1000000,
+        ns.db.farmStats.units[99504])
+
+    -- A lasting rise: 2s for a while, then 30s from then on.
+    AUCTION[99505] = 200
+    ns.DB:RegisterItem({ name = "Rising Root", id = 99505, category = "herb", sources = {} })
+    Wait(20)
+    Stats:Loot("gather", "Rising Root", 1)
+    AUCTION[99505] = 3000
+    Wait(20)
+    had = day.gather or 0
+    Stats:Loot("gather", "Rising Root", 1)
+    suite.check("a jump of 15 times counts at the old price that day", (day.gather or 0) - had == 200,
+        (day.gather or 0) - had)
+    Wait(86400)
+    day = ns.db.farmStats.days[Stats.DayKey()] or {}
+    had = day.gather or 0
+    Stats:Loot("gather", "Rising Root", 1)
+    day = ns.db.farmStats.days[Stats.DayKey()]
+    suite.check("a rise that lasts to another day counts in full", (day.gather or 0) - had == 3000,
+        (day.gather or 0) - had)
+
+    -- One odd reading that goes away is forgotten.
+    AUCTION[99505] = 900000
+    Wait(86400)
+    Stats:Loot("gather", "Rising Root", 1)
+    AUCTION[99505] = 3100
+    Wait(86400)
+    Stats:Loot("gather", "Rising Root", 1)
+    AUCTION[99505] = 900000
+    Wait(86400)
+    day = ns.db.farmStats.days[Stats.DayKey()] or {}
+    had = day.gather or 0
+    Stats:Loot("gather", "Rising Root", 1)
+    day = ns.db.farmStats.days[Stats.DayKey()]
+    suite.check("an odd price that went away and came back is still held", (day.gather or 0) - had == 3100,
+        (day.gather or 0) - had)
+end
+
 --------------------------------------------------------------------------------
 -- /farm charts reset confirm clears the tab (a player, 2026-11-28: both other
 -- resets left its gold in place)

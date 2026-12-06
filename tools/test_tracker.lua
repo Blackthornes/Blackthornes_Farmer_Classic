@@ -679,6 +679,31 @@ do
     height = 250
     ui:KeepBottom()
     suite.check("off, the top is left alone", frame._point[5] ~= 750, tostring(frame._point[5]))
+
+    -- Window Locations: Set Default with Grow Upward on (bug pass,
+    -- 2026-12-01): the old bottom edge was kept, so the panel went back to
+    -- its old height on screen and not to where it started.
+    -- The frame answers from where it was last put, as the game's does
+    -- (a 768 high screen).
+    local function Top()
+        local p = frame._point
+        return p[3] == "BOTTOMLEFT" and p[5] or 768 + p[5]
+    end
+    frame.GetLeft = function() return frame._point[4] end
+    frame.GetTop = Top
+    frame.GetBottom = function() return Top() - height end
+    ui:SetGrowUp(true)
+    height = 250
+    ui:KeepBottom()
+    ns.SettingsUI:ResetPositions()
+    suite.check("put back with Grow Upward on, it goes where it started",
+        frame:GetLeft() == 8 and frame:GetTop() == 768 - 190, tostring(frame:GetLeft()), tostring(frame:GetTop()))
+    -- From there it grows up from its new bottom edge (768 - 190 - 250).
+    ui:KeepBottom()
+    height = 400
+    ui:KeepBottom()
+    suite.check("then it grows up from the new spot", frame:GetTop() == 328 + 400, tostring(frame:GetTop()))
+    ui:SetGrowUp(false)
 end
 
 suite.done()

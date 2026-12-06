@@ -886,15 +886,8 @@ function Tracker.ParseMoneyLine(message)
     for _, pattern in ipairs(Tracker.MoneyPatterns()) do
         local ok, coin = pcall(string.match, message, pattern)
         if ok and type(coin) == "string" then
-            local copper, found = 0, false
-            for amount, unit in coin:gmatch("(%d+)%s+(%a+)") do
-                local value = ns.Harvest.CoinValue(unit)
-                if value then
-                    copper = copper + tonumber(amount) * value
-                    found = true
-                end
-            end
-            if found and copper > 0 then return copper end
+            local copper = ns.Harvest.ReadCoins(coin)
+            if copper and copper > 0 then return copper end
         end
     end
     return nil
@@ -1541,12 +1534,7 @@ end
 function Tracker.CoinCopper(name)
     if not ns.Harvest:NameLooksLikeMoney(name) then return nil end
 
-    local copper = 0
-    for amount, unit in name:gmatch("(%d+)%s+(%a+)") do
-        copper = copper + tonumber(amount) * (ns.Harvest.CoinValue(unit) or 0)
-    end
-
-    return copper
+    return (ns.Harvest.ReadCoins(name))
 end
 
 --- Is a loot slot locked? Only a plain true says so. Anything else, a value

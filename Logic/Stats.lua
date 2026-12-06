@@ -134,6 +134,7 @@ function Stats:Store()
     if type(store.sessions) ~= "table" then store.sessions = {} end
     if type(store.pace) ~= "table" then store.pace = {} end
     if type(store.units) ~= "table" then store.units = {} end
+    if type(store.odd) ~= "table" then store.odd = {} end
     return store
 end
 
@@ -303,6 +304,14 @@ end
 --- the item has been worth (see WILD_TIMES) counts at that worth instead;
 --- a sane one is kept as the item's worth for next time (`units` in the
 --- save, never rename it). Vendor prices are always taken as they are.
+---
+--- A price that looks wild but is real must not be held down for good (a
+--- 100g item with a 5s vendor price counted as 2g 50s every time, and a
+--- price that rose over 10 times and stayed never counted; bug pass,
+--- 2026-12-01). So the first wild price is noted with its day (`odd` in
+--- the save, never rename it), and one about the same on a later day is
+--- the item's worth from then on. An odd listing or a half read scan is
+--- gone by then; a sane price in between forgets the note.
 function Stats:SaneUnit(id, unit, from)
     if from ~= "auction" then return unit end
     local store = self:Store()
@@ -316,9 +325,22 @@ function Stats:SaneUnit(id, unit, from)
     local ceiling
     if kept then ceiling = kept * Stats.WILD_TIMES end
     if vendor then ceiling = math.max(ceiling or 0, vendor * Stats.WILD_VENDOR) end
+    local odd = store and store.odd
     if ceiling and unit > ceiling then
+        local today = Stats.DayKey()
+        local seen = odd and odd[id]
+        local was = type(seen) == "table" and Number(seen.unit) or nil
+        local near = was and was > 0 and unit <= was * Stats.WILD_TIMES and was <= unit * Stats.WILD_TIMES
+        if near and today and type(seen.day) == "string" and seen.day ~= today then
+            -- Still there on another day: it is what the item is worth.
+            odd[id] = nil
+            if units then units[id] = unit end
+            return unit
+        end
+        if odd and today and not near then odd[id] = { unit = unit, day = today } end
         return kept and math.min(kept, ceiling) or ceiling
     end
+    if odd then odd[id] = nil end
     if units then units[id] = unit end
     return unit
 end
