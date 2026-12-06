@@ -459,6 +459,8 @@ local function BuildMobs(tick)
                     mob.dropSpot = true
                 end
                 if cloth then mob.cloth = true end
+                -- A shipped rate means the spot was seen often (Strays).
+                if (tonumber(source.chance) or 0) > 0 then mob.rated = true end
                 if source.kind ~= "skinning" and not itemHidden then
                     mob.drops[item.name] = math.max(mob.drops[item.name] or 0, source.chance or 0)
                 end
@@ -513,9 +515,11 @@ local function BuildMobs(tick)
         end
     end
 
+    local strays = Grinding.Strays(all, tick)
+
     for key, mob in pairs(all) do
         tick()
-        if not mob.forever and confirmed[Key(mob.name, mob.zone)] then
+        if (not mob.forever and confirmed[Key(mob.name, mob.zone)]) or strays[Key(mob.name, mob.zone)] then
             all[key] = nil
         else
             local band = mob.foreverBand or mob.classicBand
@@ -523,10 +527,53 @@ local function BuildMobs(tick)
             mob.coords = mob.foreverCoords or mob.classicCoords
             mob.foreverBand, mob.classicBand = nil, nil
             mob.foreverCoords, mob.classicCoords = nil, nil
+            mob.rated = nil
         end
     end
 
     return { all = all }
+end
+
+-- A mob pulled over a zone line gets logged in the next zone. A zone where
+-- a mob was seen only a little, while another zone holds most of its
+-- sightings, is not where it lives (Worg logged in Tirisfal Glades, which
+-- lives in Silverpine Forest; 2026-12-01).
+Grinding.WELL_SEEN = 20     -- corpses a zone needs to always keep a mob
+Grinding.STRAY_SHARE = 0.25 -- under this share of the mob's best zone, a stray
+
+--- How well each spot was seen: your own corpses there, or for a shipped
+--- spot the corpses its rate needed (WELL_SEEN), else one.
+local function Seen(mob)
+    local shipped = mob.rated and Grinding.WELL_SEEN or 1
+    return math.max(tonumber(mob.corpses) or 0, shipped)
+end
+
+--- The zones each mob only strayed into: { [Key(name, zone)] = true }.
+--- Only Forever spots outside dungeons are weighed; a Classic spot is
+--- neither a stray nor a mob's home here, and a zone seen WELL_SEEN times
+--- or more always stays.
+function Grinding.Strays(all, tick)
+    tick = tick or function() end
+    local seen = {} -- [name] = { [zone] = corpses }
+    for _, mob in pairs(all) do
+        tick()
+        if mob.forever and not (ns.Spots and ns.Spots.IsInstance(mob.zone)) then
+            local zones = seen[mob.name] or {}
+            seen[mob.name] = zones
+            zones[mob.zone] = (zones[mob.zone] or 0) + Seen(mob)
+        end
+    end
+    local strays = {}
+    for name, zones in pairs(seen) do
+        local best = 0
+        for _, count in pairs(zones) do best = math.max(best, count) end
+        for zone, count in pairs(zones) do
+            if count < Grinding.WELL_SEEN and count < best * Grinding.STRAY_SHARE then
+                strays[Key(name, zone)] = true
+            end
+        end
+    end
+    return strays
 end
 
 -- How many rows MobsSoon reads a frame, and who waits for it.
