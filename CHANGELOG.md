@@ -4,6 +4,16 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 0.14.0
+
+- Kill Time shows how long you take to kill a mob.
+- Click a mob on the Zone Board to target it.
+- Run Recap can be a card, a chat line or off.
+- Kills & Loot can grow upward.
+- The way there walks around zones too high for you.
+- The way there leads a ghost back to its body.
+- Various bug fixes.
+
 ## 0.13.0
 
 - Gather Route plans a short loop through your herb and ore spots.
