@@ -455,8 +455,9 @@ end
 --- Turn on the game settings the sparkle needs, keeping what each was.
 --- Out of combat only; in a fight it waits for the fight to end. A setting
 --- Farmer turned on that is now lower again was turned back by the
---- player: it is left as they have it, now and later.
-function NodeSparkle:ApplySettings()
+--- player: it is left as they have it, now and later. With `fromGame`,
+--- the game loaded its own copy over them (at login): set them again.
+function NodeSparkle:ApplySettings(fromGame)
     if not ns.db or not self:Active() then return false end
     if InCombat() then
         self.applyAfterCombat = true
@@ -471,7 +472,7 @@ function NodeSparkle:ApplySettings()
         local low = now ~= nil and (tonumber(now) or 0) < cvar.atLeast
         if left[name] then
             -- The player's choice: never set again.
-        elseif low and saved[name] ~= nil and not cvar.moves then
+        elseif low and saved[name] ~= nil and not cvar.moves and not fromGame then
             left[name] = true
             saved[name] = nil
         elseif low then
@@ -534,6 +535,32 @@ function NodeSparkle:RestoreForLogout()
         end
     end
     return self:RestoreSettings()
+end
+
+-- At login the game loads its own copy of its settings, which can come
+-- after Farmer turned them on (VARIABLES_LOADED may follow
+-- PLAYER_ENTERING_WORLD). Since logout puts them back, that copy holds the
+-- player's own, so the sparkles stayed off until the box was ticked off and
+-- on (players' reports, 2026-11-28). They are set again when the game says
+-- it loaded them, and once more LOGIN_AGAIN seconds after login.
+NodeSparkle.LOGIN_AGAIN = 5
+
+function NodeSparkle:SettingsLoaded()
+    if not ns.db or not self:Active() then return false end
+    local ok = pcall(self.ApplySettings, self, true)
+    self:SafeRefresh()
+    return ok
+end
+
+--- Saves from 1.36.0 and 1.37.0 may hold settings that login fault marked
+--- as turned back by the player. Cleared once (`nodeSparkleLeftCleared`,
+--- never rename it), so the sparkles come back without a toggle.
+function NodeSparkle:ClearOldLeft()
+    local db = ns.db
+    if not db or db.nodeSparkleLeftCleared then return false end
+    db.nodeSparkleLeftCleared = true
+    db.nodeSparkleCVarsLeft = nil
+    return true
 end
 
 function NodeSparkle:SetEnabled(on)
@@ -1979,11 +2006,14 @@ function NodeSparkle:OnEnable()
         if name == "GamePadEnable" then NodeSparkle:SafeRefresh() end
     end)
     ns.RegisterEvent(self, "PLAYER_LOGOUT", function() pcall(NodeSparkle.RestoreForLogout, NodeSparkle) end)
-    ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function()
+    ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function(_, _, isLogin)
         -- A cast the game closed on keeps a raised reach: put it back first.
         if not NodeSparkle.fishing then NodeSparkle:LowerReach() end
         if NodeSparkle:Active() then NodeSparkle:ApplySettings() end
+        if isLogin then After(NodeSparkle.LOGIN_AGAIN, function() NodeSparkle:SettingsLoaded() end) end
     end)
+    ns.RegisterEvent(self, "VARIABLES_LOADED", function() NodeSparkle:SettingsLoaded() end)
+    pcall(self.ClearOldLeft, self)
     -- A body looted keeps the interact key on it: look again once the
     -- game has marked it empty, so the beacon goes (or the skinning
     -- sparkle takes over).

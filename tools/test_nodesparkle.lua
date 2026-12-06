@@ -767,6 +767,56 @@ do
     NodeSparkle:SetEnabled(true)
 end
 
+-- At login the game loads its own copy of its settings after Farmer turned
+-- them on, and that copy holds what logout put back. The sparkles stayed off
+-- until the box was ticked off and on (players' reports, 2026-11-28, 1.37.0).
+do
+    local function Fire(event, ...) ns.eventFrame:GetScript("OnEvent")(ns.eventFrame, event, ...) end
+    local queued = {}
+    local savedTimer = _G.C_Timer
+    _G.C_Timer = { After = function(_, fn) queued[#queued + 1] = fn end }
+    NodeSparkle:OnEnable()
+    NodeSparkle:SetEnabled(false)
+    cvars.SoftTargetInteract, cvars.SoftTargetNameplateInteract = "1", "0"
+    NodeSparkle:SetEnabled(true)
+    Fire("PLAYER_LOGOUT")
+    Fire("PLAYER_ENTERING_WORLD", true, false)
+    suite.check("login turns them on", cvars.SoftTargetInteract == "3")
+    -- The game's own copy comes in over them.
+    cvars.SoftTargetInteract, cvars.SoftTargetNameplateInteract = "1", "0"
+    cvars.SoftTargetIconGameObject, cvars.SoftTargetIconInteract = "0", "0"
+    Fire("VARIABLES_LOADED")
+    suite.check("the game's late settings are turned on again", cvars.SoftTargetInteract == "3"
+        and cvars.SoftTargetIconGameObject == "1", cvars.SoftTargetInteract)
+    suite.check("and are not taken as the player's choice", next(ns.db.nodeSparkleCVarsLeft or {}) == nil)
+    suite.check("the player's own is still kept", ns.db.nodeSparkleCVars.SoftTargetInteract == "1")
+    -- A client that loads them late with no event: a look a moment after login.
+    cvars.SoftTargetInteract = "1"
+    for _, fn in ipairs(queued) do fn() end
+    suite.check("a look after login turns them on again", cvars.SoftTargetInteract == "3", cvars.SoftTargetInteract)
+    suite.check("still not the player's choice", next(ns.db.nodeSparkleCVarsLeft or {}) == nil)
+    -- Later in the session, the player turning it off is still theirs.
+    cvars.SoftTargetInteract = "0"
+    Fire("PLAYER_ENTERING_WORLD", false, false)
+    suite.check("turned off mid-session stays off", cvars.SoftTargetInteract == "0")
+    suite.check("and is noted as theirs", ns.db.nodeSparkleCVarsLeft.SoftTargetInteract == true)
+    _G.C_Timer = savedTimer
+    NodeSparkle:SetEnabled(false)
+    NodeSparkle:SetEnabled(true)
+end
+
+-- Saves this fault marked "turned back by the player" are cleared once.
+do
+    ns.db.nodeSparkleCVarsLeft = { SoftTargetInteract = true }
+    ns.db.nodeSparkleLeftCleared = nil
+    NodeSparkle:ClearOldLeft()
+    suite.check("old notes from the login fault are cleared", next(ns.db.nodeSparkleCVarsLeft or {}) == nil)
+    ns.db.nodeSparkleCVarsLeft = { SoftTargetInteract = true }
+    NodeSparkle:ClearOldLeft()
+    suite.check("only once", ns.db.nodeSparkleCVarsLeft.SoftTargetInteract == true)
+    ns.db.nodeSparkleCVarsLeft = nil
+end
+
 ns.SettingsUI:Hide()
 
 -- Every node Classic grows is known by its name in every language, on any
