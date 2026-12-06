@@ -148,7 +148,7 @@ local function Label(plate)
     local entry = labels[plate]
     if entry then return entry end
     local frame = CreateFrame("Frame", nil, UIParent)
-    frame:SetSize(80, 16)
+    frame:SetSize(KillPlates.WIDTH, KillPlates.HEIGHT)
     pcall(frame.EnableMouse, frame, false)
     local text = ns.Theme.CreateLabel(frame, "normal", "text")
     pcall(text.SetFont, text, ns.Theme.FONT, (ns.Theme.sizes.normal or 12) + KillPlates.SIZE_UP, "OUTLINE")
@@ -159,6 +159,7 @@ local function Label(plate)
     return entry
 end
 
+KillPlates.WIDTH, KillPlates.HEIGHT = 80, 16   -- the count's own frame
 KillPlates.SIZE_UP = 2         -- points over the usual label size
 KillPlates.POP = 1.35          -- how big the count grows on a kill
 KillPlates.RISE = 30           -- how far the "+1" floats up
@@ -271,44 +272,106 @@ local function LowestBar(plate)
     return nil
 end
 
---- Lays the count out on the side picked. On the side the quest count
---- stands too, it goes past the quest count, further from the name, so
---- the two never sit on each other.
-function KillPlates:Place(plate, entry)
-    local side = self:Side()
-    local frame, text = entry.frame, entry.text
-    frame:ClearAllPoints()
-    text:ClearAllPoints()
-    local justify = JUSTIFY[side]
-    text:SetPoint(justify)
-    pcall(text.SetJustifyH, text, justify)
+--- Whether a fight is on, read in a pcall; no when the client won't say.
+local function InCombat()
+    if type(InCombatLockdown) ~= "function" then return false end
+    local ok, value = pcall(InCombatLockdown)
+    return ok and value == true
+end
+
+--- How many points the frame stands on, or nil when the client won't say.
+local function Points(frame)
+    local ok, count = pcall(function() return frame:GetNumPoints() end)
+    if ok and type(count) == "number" then return count end
+    return nil
+end
+
+--- Where the count's middle goes for this side: what it hangs on, which
+--- point of that, and how far off. On the side the quest count stands
+--- too, it goes past the quest count, further from the name, so the two
+--- never sit on each other.
+-- @return anchor, relative point, x, y, and true when past the quest count
+function KillPlates:Spot(plate, frame, side)
+    local halfW, halfH = KillPlates.WIDTH / 2, KillPlates.HEIGHT / 2
     local name = NameText(plate)
     local quest = ns.QuestMobs and ns.QuestMobs.LabelFor and ns.QuestMobs:LabelFor(plate)
     if quest and quest.side ~= side then quest = nil end
-    entry.beside = quest and true or nil
     if quest then
-        if side == "left" then frame:SetPoint("RIGHT", quest.text, "LEFT", -4, 0)
-        elseif side == "right" then frame:SetPoint("LEFT", quest.text, "RIGHT", 4, 0)
-        elseif side == "above" then frame:SetPoint("BOTTOM", quest.text, "TOP", 0, 1)
-        else frame:SetPoint("TOP", quest.text, "BOTTOM", 0, -1) end
+        if side == "left" then return quest.text, "LEFT", -4 - halfW, 0, true
+        elseif side == "right" then return quest.text, "RIGHT", 4 + halfW, 0, true
+        elseif side == "above" then return quest.text, "TOP", 0, 1 + halfH, true end
+        return quest.text, "BOTTOM", 0, -1 - halfH, true
     elseif side == "left" then
-        if name then frame:SetPoint("RIGHT", name, "LEFT", -4, 0)
-        else frame:SetPoint("RIGHT", plate, "LEFT", -2, 0) end
+        if name then return name, "LEFT", -4 - halfW, 0 end
+        return plate, "LEFT", -2 - halfW, 0
     elseif side == "right" then
         if ns.QuestMobs and ns.QuestMobs.Anchor then
             local anchor, gap = ns.QuestMobs.Anchor(plate, frame)
-            frame:SetPoint("LEFT", anchor, "RIGHT", gap, 0)
-        elseif name then frame:SetPoint("LEFT", name, "RIGHT", 4, 0)
-        else frame:SetPoint("LEFT", plate, "RIGHT", 2, 0) end
+            return anchor, "RIGHT", gap + halfW, 0
+        end
+        if name then return name, "RIGHT", 4 + halfW, 0 end
+        return plate, "RIGHT", 2 + halfW, 0
     elseif side == "above" then
-        if name then frame:SetPoint("BOTTOM", name, "TOP", 0, 2)
-        else frame:SetPoint("BOTTOM", plate, "TOP", 0, 2) end
-    else
-        local bar = LowestBar(plate)
-        if bar then frame:SetPoint("TOP", bar, "BOTTOM", 0, -2)
-        else frame:SetPoint("TOP", plate, "BOTTOM", 0, -2) end
+        return name or plate, "TOP", 0, 2 + halfH
     end
-    entry.placed = side
+    return LowestBar(plate) or plate, "BOTTOM", 0, -2 - halfH
+end
+
+--- The plate's own edge on this side, when the name's spot is refused.
+local function ByPlate(plate, side)
+    local halfW, halfH = KillPlates.WIDTH / 2, KillPlates.HEIGHT / 2
+    if side == "left" then return "LEFT", -2 - halfW, 0
+    elseif side == "right" then return "RIGHT", 2 + halfW, 0
+    elseif side == "above" then return "TOP", 0, 2 + halfH end
+    return "BOTTOM", 0, -2 - halfH
+end
+
+--- Lays the count out on the side picked. The frame stands on one point,
+--- its middle, which each move replaces, so it is never without a spot
+--- (nothing clears it). In a fight the game can refuse the move without
+--- a word: in a group someone is nearly always fighting, and a count
+--- placed then had no spot and stayed hidden while its plate was up,
+--- though the kills still counted (a player's report, 2026-11-30). A spot
+--- refused is tried again when the fight ends, as UI/QuestMobs.lua does.
+-- @return true when the frame stands somewhere
+function KillPlates:Place(plate, entry)
+    local side = self:Side()
+    local frame = entry.frame
+    local anchor, relative, x, y, beside = self:Spot(plate, frame, side)
+    local ok = pcall(frame.SetPoint, frame, "CENTER", anchor, relative, x, y)
+    if not ok and anchor ~= plate then
+        beside = nil
+        relative, x, y = ByPlate(plate, side)
+        ok = pcall(frame.SetPoint, frame, "CENTER", plate, relative, x, y)
+    end
+    if not ok or Points(frame) == 0 then
+        entry.placed, entry.beside, entry.waiting = nil, nil, true
+        KillPlates.waiting = true
+        return false
+    end
+    entry.placed, entry.beside, entry.waiting = side, beside, nil
+    if entry.layout ~= side then
+        -- The words are Farmer's own, on Farmer's own frame, so they can
+        -- move any time; the frame's point is the one never cleared.
+        local text, justify = entry.text, JUSTIFY[side]
+        pcall(text.ClearAllPoints, text)
+        pcall(text.SetPoint, text, justify)
+        pcall(text.SetJustifyH, text, justify)
+        entry.layout = side
+    end
+    return true
+end
+
+--- Move a count already showing, but only out of a fight: in one the
+--- plate's edges are secret and the move can be refused, so it keeps its
+--- place until the fight ends.
+function KillPlates:Move(plate, entry)
+    if entry.placed and InCombat() then
+        entry.waiting = true
+        KillPlates.waiting = true
+        return false
+    end
+    return self:Place(plate, entry)
 end
 
 function KillPlates:Show(plate, text)
@@ -317,7 +380,11 @@ function KillPlates:Show(plate, text)
         entry.text:SetText(text)
         entry.shown = text
     end
-    if not entry.placed then self:Place(plate, entry) end
+    -- A plate back again out of a fight is looked at anew; in one, the
+    -- count keeps the spot it had.
+    if not entry.placed or (not entry.frame:IsShown() and not InCombat()) then
+        self:Place(plate, entry)
+    end
     entry.frame:Show()
 end
 
@@ -328,7 +395,17 @@ function KillPlates:QuestMoved(plate)
     if not entry or not entry.placed then return end
     local quest = ns.QuestMobs and ns.QuestMobs.LabelFor and ns.QuestMobs:LabelFor(plate)
     if entry.beside or (quest and quest.side == self:Side()) then
-        self:Place(plate, entry)
+        self:Move(plate, entry)
+    end
+end
+
+--- The fight ended: every count whose move was refused or put off goes
+--- to its spot now.
+function KillPlates:FightOver()
+    if not self.waiting then return end
+    self.waiting = nil
+    for plate, entry in pairs(labels) do
+        if entry.waiting then self:Place(plate, entry) end
     end
 end
 
@@ -355,8 +432,9 @@ function KillPlates:Hide(plate)
     local entry = plate and labels[plate]
     if not entry then return end
     entry.frame:Hide()
-    entry.frame:ClearAllPoints()
-    entry.placed, entry.shown = nil, nil
+    -- The spot is kept: a hidden frame with no points can't come back in
+    -- a fight, and the next Show looks at it again out of one.
+    entry.shown = nil
 end
 
 --- Read one plate's mob again.
@@ -409,7 +487,7 @@ function KillPlates:SetSide(side)
     if not IS_SIDE[side] then return end
     ns.db.killPlatesSide = side
     for plate, entry in pairs(labels) do
-        if entry.placed then self:Place(plate, entry) end
+        if entry.placed then self:Move(plate, entry) end
     end
 end
 
@@ -431,6 +509,10 @@ function KillPlates:OnEnable()
     end))
     ns.RegisterEvent(self, "NAME_PLATE_UNIT_REMOVED", Safe(function(_, _, unit)
         if type(unit) == "string" then KillPlates:Removed(unit) end
+    end))
+    -- A spot the game refused in a fight is tried again once it ends.
+    ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", Safe(function()
+        KillPlates:FightOver()
     end))
 end
 
