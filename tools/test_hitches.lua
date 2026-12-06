@@ -1,0 +1,159 @@
+-- Work that used to land in one frame (2026-12-01, timed against a
+-- real-sized save: 33,000 drop rows, 1,000 mobs killed).
+--
+-- What matters: walking into a new zone after a kill no longer lays every
+-- mob spot out again in that frame, nor does a mob's 20th kill; the spots
+-- are laid out a few rows a frame and come out the same as in one go; a
+-- change that could name the wrong mobs (the hide list) still reaches the
+-- board.
+
+local env = dofile(lfs_cwd .. "/tools/testenv.lua")
+local suite = env.NewSuite("hitches")
+local check = suite.check
+
+local ns = env.Load({ ui = true })
+local Grinding, ZoneBoard, BoardUI, Tracker = ns.Grinding, ns.ZoneBoard, ns.ZoneBoardUI, ns.Tracker
+local fire = ns.eventFrame:GetScript("OnEvent")
+
+-- The game's timers: nothing runs until the next frame.
+local queue = {}
+_G.C_Timer = {
+    After = function(_, fn) queue[#queue + 1] = fn end,
+    NewTicker = function(_, fn) return env.Stub({ _fn = fn }) end,
+}
+--- One frame: what was waiting runs; what that asks for waits for the next.
+local function Frame()
+    local due = queue
+    queue = {}
+    for _, fn in ipairs(due) do fn() end
+    return #due
+end
+local function Frames(limit)
+    local count = 0
+    while #queue > 0 and count < (limit or 5000) do
+        Frame()
+        count = count + 1
+    end
+    return count
+end
+
+local ZONE, OTHER = "Testwood Vale", "Otherwood Vale"
+local function Mob(item, id, name, zone, location, level, coords)
+    ns.DB:RegisterItem({ name = item, id = id, category = "misc",
+        sources = { { name = name, zone = zone, location = location, minLevel = level, maxLevel = level + 1,
+            chance = 10, coords = coords, provenance = "forever" } } })
+end
+for index = 1, 30 do
+    Mob("Hitch Pelt " .. index, 98100 + index, "Hitch Wolf " .. index, ZONE, "North Tide", 10, { 40, 30 })
+    Mob("Hitch Silk " .. index, 98200 + index, "Hitch Spider " .. index, OTHER, "South Tide", 12, { 60, 70 })
+end
+
+local serial = 0
+--- Kill and loot one `mob` in `zone`: the tally and the drop record.
+local function Kill(mob, zone)
+    serial = serial + 1
+    env.world.zone = zone
+    env.world.target = { name = mob, level = 10, dead = true, guid = "Hitch-" .. serial }
+    env.world.loot = { { name = "Hitch Scrap", id = 98001 }, { name = "12 Copper", money = true } }
+    local before = ns.Harvest:CountCorpses()
+    Tracker:OnLoot()
+    ns.Harvest:RecordCorpse()
+    check("the corpse is counted", ns.Harvest:CountCorpses() == before + 1, mob)
+end
+
+local function Names(list)
+    local names = {}
+    for _, entry in ipairs(list and list.entries or {}) do names[entry.name] = true end
+    return names
+end
+
+--------------------------------------------------------------------------------
+-- 1. A new zone after a kill
+--------------------------------------------------------------------------------
+
+env.world.zone = ZONE
+ns.db.zoneBoard = true   -- off unless ticked on Classic
+Grinding.SLICE = 20
+ZoneBoard:OnEnable()
+check("the board opens", BoardUI:Show() == true)
+Frames()
+local list = ZoneBoard:List(ZONE)
+check("and lists the zone's mobs", list and list.ready and Names(list)["Hitch Wolf 1"])
+
+local spots = Grinding:Mobs()
+Kill("Hitch Wolf 1", ZONE)
+check("a kill leaves the kept spots a kill behind", Grinding.cache == spots)
+
+env.world.zone = OTHER
+fire(ns.eventFrame, "ZONE_CHANGED_NEW_AREA")
+check("walking into a new zone lays no spots out in that frame", Grinding.cache == spots)
+Frame()
+check("nor in the next: they come a few rows a frame", Grinding.cache == spots and #queue > 0)
+local frames = Frames()
+check("over many frames", frames > 5, frames)
+check("then the new spots are kept", Grinding.cache ~= spots)
+list = ZoneBoard:List(OTHER)
+check("and the board lists the new zone", list and list.ready and list.zone == OTHER
+    and Names(list)["Hitch Spider 30"] and not Names(list)["Hitch Wolf 1"])
+
+-- Laid out over frames or in one go: the same spots.
+local soon = Grinding.cache
+Grinding.cache, Grinding.cacheStamp = nil, nil
+local once = Grinding:Mobs()
+local same, count = true, 0
+for key, mob in pairs(once.all) do
+    count = count + 1
+    local other = soon.all[key]
+    if not other or other.name ~= mob.name or other.zone ~= mob.zone or other.minLevel ~= mob.minLevel
+        or other.corpses ~= mob.corpses or other.forever ~= mob.forever then same = false end
+end
+for key in pairs(soon.all) do if not once.all[key] then same = false end end
+check("over frames or in one go, the spots are the same", same and count >= 60, count)
+
+-- Asked for now while they are being laid out: answered now, once.
+Kill("Hitch Spider 1", OTHER)
+local done = 0
+local kept, old = Grinding:MobsSoon(function() done = done + 1 end)
+check("the old spots stand in while new ones are laid out", kept == once and old == true)
+local now = Grinding:Mobs()
+check("asking for them now answers now", now ~= once and Grinding.cache == now and done == 1)
+Frames()
+check("and the work over frames is dropped", Grinding.cache == now and done == 1)
+check("spots still right are handed back as they are", Grinding:MobsSoon() == now)
+
+--------------------------------------------------------------------------------
+-- A mob's 20th kill with the board put away
+--------------------------------------------------------------------------------
+
+BoardUI:Hide()
+env.world.zone = ZONE
+fire(ns.eventFrame, "ZONE_CHANGED_NEW_AREA")
+Frames()
+for _ = 1, 19 do Kill("Hitch Wolf 2", ZONE) end
+Frames()
+spots = Grinding.cache
+ZoneBoard.list = nil
+Kill("Hitch Wolf 2", ZONE)
+check("that was the 20th kill", ZoneBoard.Kills("Hitch Wolf 2", ZONE) == Tracker.MIN_KILLS,
+    ZoneBoard.Kills("Hitch Wolf 2", ZONE))
+check("it lays no spots out again", Grinding.cache == spots)
+check("and the zone's list is there for its card", ZoneBoard.list and ZoneBoard.list.zone == ZONE
+    and Names(ZoneBoard.list)["Hitch Wolf 2"])
+
+--------------------------------------------------------------------------------
+-- More than kills moved: the board still follows
+--------------------------------------------------------------------------------
+
+check("the board opens again", BoardUI:Show() == true)
+Frames()
+check("a mob is on it", Names(ZoneBoard:List(ZONE))["Hitch Wolf 3"])
+check("spots a kill behind still fit", (Kill("Hitch Wolf 4", ZONE) or true) and Grinding:KeptFits())
+ns.DB:Hide("source", "Hitch Wolf 3")
+check("spots from before a hide do not", not Grinding:KeptFits())
+BoardUI:Refresh()
+Frames()
+check("a hidden mob leaves the board", not Names(ZoneBoard:List(ZONE))["Hitch Wolf 3"]
+    and Names(ZoneBoard:List(ZONE))["Hitch Wolf 5"])
+ns.DB:Unhide("source", "Hitch Wolf 3")
+
+suite.done()
