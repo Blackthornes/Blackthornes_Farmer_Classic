@@ -312,6 +312,7 @@ local function ShortDate(at)
     local ok, text = pcall(date, "%d %b %Y", at)
     return ok and text or L["an unknown date"]
 end
+Transfer.ShortDate = ShortDate
 
 function Transfer.LedgerKey(id) return "import:" .. id end
 
@@ -468,9 +469,9 @@ function Transfer.Describe(plan, head)
             lines[#lines + 1] = L.Format("%s: %s (%d new), %s to add", section.label or section.what, records, t.new, counts)
         end
     end
-    head = head or L.Format("From %s, %s.",
+    if head == nil then head = L.Format("From %s, %s.",
         plan.at and L.Format("data made %s", ShortDate(plan.at)) or L["an unknown date"],
-        plan.of > 1 and L.Format("part %d of %d", plan.part, plan.of) or L["all of it"])
+        plan.of > 1 and L.Format("part %d of %d", plan.part, plan.of) or L["all of it"]) end
     if #lines == 0 then lines[1] = L["Nothing in it could be read."] end
     if total == 0 and #plan.list == 0 then lines[#lines + 1] = L["You already have all of this. Nothing new to add."] end
     if plan.skipped > 0 then
@@ -478,6 +479,7 @@ function Transfer.Describe(plan, head)
             and L.Format("%d entry didn't look right, so it's left out.", plan.skipped)
             or L.Format("%d entries didn't look right, so they're left out.", plan.skipped)
     end
+    if head == false then return table.concat(lines, "\n"), total end
     return head .. "\n" .. table.concat(lines, "\n"), total
 end
 
