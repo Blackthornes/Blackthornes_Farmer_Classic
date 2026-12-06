@@ -1616,6 +1616,36 @@ function SettingsUI:BuildMapPage()
     end, true)
     controls.arrowRoute:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- More ways for the arrow's trips (Logic/Travel.lua), each on unless
+    -- unticked.
+    local teleportsRow = pages:Row("map", 2, L["Use Teleports:"],
+        L["Trips can start with a Mage or Druid teleport you know."])
+    controls.arrowTeleports = Widgets.CreateCheckbox(teleportsRow, L["On"], function(checked)
+        ns.Travel:SetTeleports(checked)
+    end, true)
+    controls.arrowTeleports:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local dangerRow = pages:Row("map", 2, L["Walk Around Danger:"],
+        L["Walks go around zones far above your level and the other side's towns."])
+    controls.arrowDanger = Widgets.CreateCheckbox(dangerRow, L["On"], function(checked)
+        ns.Travel:SetDanger(checked)
+    end, true)
+    controls.arrowDanger:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local trailRow = pages:Row("map", 2, L["Trail on Minimap:"],
+        L["Gold dots on the minimap show the walk ahead."])
+    controls.arrowTrail = Widgets.CreateCheckbox(trailRow, L["On"], function(checked)
+        ns.Travel:SetTrail(checked)
+    end, true)
+    controls.arrowTrail:SetPoint("TOPLEFT", CONTROL_X, -2)
+
+    local corpseRow = pages:Row("map", 2, L["Lead Me to My Body:"],
+        L["When you die, the arrow points to your body."])
+    controls.arrowCorpse = Widgets.CreateCheckbox(corpseRow, L["On"], function(checked)
+        ns.Travel:SetCorpse(checked)
+    end, true)
+    controls.arrowCorpse:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- A glow where you kill the most (Logic/Heat.lua, a test feature).
     pages:Section("map", 2, L["KILL HEAT"])
 
@@ -2028,6 +2058,10 @@ function SettingsUI:Refresh()
     controls.arrow:SetChecked(db.arrowShown == true)
     controls.tomtom:SetChecked(db.useTomTom ~= false)
     controls.arrowRoute:SetChecked(db.arrowRoute ~= false)
+    controls.arrowTeleports:SetChecked(db.arrowTeleports ~= false)
+    controls.arrowDanger:SetChecked(db.arrowDanger ~= false)
+    controls.arrowTrail:SetChecked(db.arrowTrail ~= false)
+    controls.arrowCorpse:SetChecked(db.arrowCorpse ~= false)
     controls.grindPins:SetChecked(db.grindPins ~= false)
 
     controls.tracker:SetChecked(not db.trackerHidden)
@@ -2324,6 +2358,14 @@ if ns.SharedChoices then
             if ns.TomTom then ns.TomTom:SetOn(value and true or false) end
         elseif choice == "arrowRoute" then
             if ns.Travel then ns.Travel:SetOn(value and true or false) end
+        elseif choice == "arrowTeleports" then
+            if ns.Travel and ns.Travel.SetTeleports then ns.Travel:SetTeleports(value and true or false) end
+        elseif choice == "arrowDanger" then
+            if ns.Travel and ns.Travel.SetDanger then ns.Travel:SetDanger(value and true or false) end
+        elseif choice == "arrowTrail" then
+            if ns.Travel and ns.Travel.SetTrail then ns.Travel:SetTrail(value and true or false) end
+        elseif choice == "arrowCorpse" then
+            if ns.Travel and ns.Travel.SetCorpse then ns.Travel:SetCorpse(value and true or false) end
         elseif choice == "muteSounds" then
             ns.db.muteSounds = value == true
             ns.db.muteSoundsAt = ns.SharedChoices.board.mute.at

@@ -891,6 +891,8 @@ function Arrow:TripState(state, trip, here)
         state.facing = facing ~= nil
         state.mode = "point"
         trip.point = Arrow.MapPos(trip.continent, trip.north, trip.west)
+        -- The corpse run: "Your body" and how far.
+        if trip.corpse then state.distance = Arrow.Yards(yards) end
         if not trip.atStop then
             local far = Arrow.Yards(yards)
             state.note = state.note ~= "" and (state.note .. ", " .. far) or far
@@ -936,6 +938,9 @@ function Arrow:Check()
     local inside = ns.Tracker and ns.Tracker.InInstance and ns.Tracker.InInstance()
     ns.PrintRaw(("  in an instance: %s"):format(inside and "yes, so the arrow hides" or "no"))
     if ns.TomTom then ns.PrintRaw(ns.TomTom.CheckLine()) end
+    if ns.Travel and ns.Travel.CorpseCheck then ns.PrintRaw(ns.Travel.CorpseCheck(self:Here())) end
+    if ns.Travel and ns.Travel.RideCheck then ns.PrintRaw(ns.Travel:RideCheck()) end
+    if ns.Travel and ns.Travel.PathCheck then ns.PrintRaw(ns.Travel:PathCheck()) end
     if ns.Travel then
         local known, count = ns.Travel:KnownFlights(), 0
         for _ in pairs(known or {}) do count = count + 1 end

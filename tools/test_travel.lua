@@ -237,5 +237,31 @@ suite.check("and the next stop to pin", guide.point and guide.point.map == 1429 
 ns.db.arrowRoute = false
 suite.check("Guide is off with the setting", Travel:Guide(target) == nil)
 Travel.MapPos = mapPos
+ns.db.arrowRoute = nil
+
+-- Walk Around Danger: the shipped zone levels, and the switch on the Map
+-- page. Duskwood is far above a level 10 character, and a walk from Elwynn
+-- to Stranglethorn has no way round it, so it counts slower.
+local levels = Travel.ZONES.levels or {}
+suite.check("the shipped zones have levels", type(levels.Duskwood) == "table" and levels.Duskwood[1] >= 15
+    and levels.Duskwood[1] <= 25, levels.Duskwood and levels.Duskwood[1])
+suite.check("the capitals have a side", Travel.ZONES.sides and Travel.ZONES.sides.Orgrimmar == "H"
+    and Travel.ZONES.sides["Stormwind City"] == "A")
+_G.UnitLevel = function() return 10 end
+Travel.dangerNow = nil
+local danger = Travel:Danger()
+local walk = danger and Travel.ZoneWalk(danger, "Elwynn Forest", "Stranglethorn Vale")
+suite.check("no way round Duskwood counts slower", walk and walk.ratio > 2, walk and walk.ratio)
+
+ns.SettingsUI:Show()
+local switch = ns.SettingsUI.controls and ns.SettingsUI.controls.arrowDanger
+suite.check("Walk Around Danger: is on the Map page, on", switch and switch:GetChecked() == true)
+if switch then switch:GetScript("OnClick")(switch) end
+suite.check("switching it off is saved", ns.db.arrowDanger == false, ns.db.arrowDanger)
+suite.check("and nothing is gone round", Travel:Danger() == nil)
+if switch then switch:GetScript("OnClick")(switch) end
+suite.check("switching it on again", ns.db.arrowDanger == true and Travel:Danger() ~= nil, ns.db.arrowDanger)
+ns.SettingsUI:Hide()
+_G.UnitLevel = nil
 
 suite.done()

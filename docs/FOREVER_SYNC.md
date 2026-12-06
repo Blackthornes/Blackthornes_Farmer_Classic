@@ -146,6 +146,16 @@ Copied over since, one at a time:
   tab's second line after Vendor only) (2026-11-30). Not taken: `0fb4ec7`
   (a shared file, left for its own all-five change) and `0ccd3da` (nothing
   on Classic for it to fix).
+- Shared travel and arrow files, the same in all five Classic repos
+  (2026-12-06): `56ef6fa`, `9a4b4fa`, `c966260`, `b44f7eb`, `837b2c9`,
+  `f5a2a54` and `47bd0bd` (Farmer's): mage portals and teleports, Walk
+  Around Danger, roads and paths (`Data/TravelPaths.lua`: six walked
+  borders, all in zones Era shares), the trail, steadier steps, boats and the
+  corpse run, with "Use Teleports:", "Walk Around Danger:", "Show Trail:"
+  and "Corpse Run:" under Guide Me (on unless unticked, shared through
+  `UI/SharedChoices.lua`). The card and arrow looks those commits came
+  with (`671a4fc`, `c3f783e`, `9015c91`, `9e47da4`) were not taken: Era
+  keeps its own card and dial, and only the words and the ghost tint came.
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
