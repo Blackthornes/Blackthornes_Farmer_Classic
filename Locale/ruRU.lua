@@ -2230,6 +2230,14 @@ L["%s, %s"] = "%s, %s"
 L["Made"] = "Заработано"
 L["%d %s"] = "%d %s"
 L["Do It Again"] = "Ещё раз"
+-- Run Recap: card, chat line or off (2026-12-03)
+L["What you see when a run ends."] = "Что ты видишь в конце захода."
+L["Card"] = "Карточка"
+L["Chat Line"] = "Строка в чате"
+L["Your run: %s. %s made, %s an hour, %d kills."] = "Твой заход: %s. Заработано %s, %s в час, убийств: %d."
+L["Last time: %s. %s made, %s an hour, %d kills."] = "В прошлый раз: %s. Заработано %s, %s в час, убийств: %d."
+L["Best: %s"] = "Лучшее: %s"
+
 
 -- Names as you type under the search box
 L["Mob, %s"] = "Противник, %s"

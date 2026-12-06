@@ -994,6 +994,19 @@ function SettingsUI:BuildTallyPage()
     end, true)
     controls.sessionTimerAutoPause:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Run Recap: the card, a chat line or nothing (the owner said build it
+    -- from the mockup farmer-run-recap-choice, 2026-12-03).
+    local recapRow = pages:Row("tally", 1, L["Run Recap:"],
+        L["What you see when a run ends."])
+    local recapNames = { L["Card"], L["Chat Line"], L["Off"] }
+    controls.recapShow = Widgets.CreateChoice(recapRow, {
+        min = 1, max = 3, step = 1, value = 1,
+        format = function(index) return recapNames[index] end,
+        onChange = function(index) ns.RecapUI:SetMode(ns.RecapUI.MODES[index]) end,
+    })
+    ns.SettingsPages.FitStepper(controls.recapShow, recapNames)
+    controls.recapShow:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     -- The mob you last looted, as the commands read it with no name. The
     -- chat-only lists stay typed commands (the owner, 2026-10-15).
     pages:Section("tally", 2, L["LAST MOB"])
@@ -2071,6 +2084,12 @@ function SettingsUI:Refresh()
     controls.sessionTimerAutoPause:SetChecked(db.sessionTimerAutoPause ~= false)
     controls.sessionTimerAutoPause:SetDisabled(db.sessionTimer ~= true)
     controls.trackerGrowUp:SetChecked(db.trackerGrowUp == true)
+    do
+        local mode = ns.RecapUI.Mode()
+        for index, value in ipairs(ns.RecapUI.MODES) do
+            if value == mode then controls.recapShow:SetValue(index, true) end
+        end
+    end
     controls.searchNames:SetChecked(db.searchNames ~= false)
     controls.seeThrough:SetValue(db.trackerSeeThrough == true and ns.TrackerUI:SeeThroughLevel() or 0, true)
     controls.goalsSeeThrough:SetValue(ns.SeeThrough:Level("goals"), true)

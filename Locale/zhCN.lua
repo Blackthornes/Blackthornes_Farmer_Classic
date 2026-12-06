@@ -2223,6 +2223,14 @@ L["%s, %s"] = "%s，%s"
 L["Made"] = "赚到"
 L["%d %s"] = "%d %s"
 L["Do It Again"] = "再来一次"
+-- Run Recap: card, chat line or off (2026-12-03)
+L["What you see when a run ends."] = "一轮结束时你会看到的内容。"
+L["Card"] = "卡片"
+L["Chat Line"] = "聊天消息"
+L["Your run: %s. %s made, %s an hour, %d kills."] = "你的这一轮：%s。赚了%s，每小时%s，击杀%d。"
+L["Last time: %s. %s made, %s an hour, %d kills."] = "上一次：%s。赚了%s，每小时%s，击杀%d。"
+L["Best: %s"] = "最佳：%s"
+
 
 -- Names as you type under the search box
 L["Mob, %s"] = "怪物，%s"

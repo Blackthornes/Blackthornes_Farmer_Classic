@@ -7,6 +7,13 @@
 -- Dark glass lines by place. It holds while the mouse is over it, else
 -- fades after HOLD seconds; a right-click puts it away. Its size grip is
 -- its own (`recapScale`, account wide, never rename it).
+--
+-- "Run Recap:" (`recapShow`, never rename it; the owner said build it from
+-- the mockup farmer-run-recap-choice, 2026-12-03, after a player asked to
+-- turn the card off or have a chat line): "card" (the default), "chat" (one
+-- line in chat, the best drop a link) or "off". Unset, it is "off" for a
+-- player who turned Milestone Fanfare off, since that switch hid the card
+-- before, else "card". Every recap goes through RecapUI:Deliver.
 
 local _, ns = ...
 local L = ns.L
@@ -22,6 +29,67 @@ local ROW = 20
 local HEAD = 30
 local WIDTH = 280
 local LINES = 6
+
+RecapUI.MODES = { "card", "chat", "off" }
+
+--- How a run is summed up: "card", "chat" or "off".
+function RecapUI.Mode()
+    local db = ns.db
+    local mode = db and db.recapShow
+    if mode == "card" or mode == "chat" or mode == "off" then return mode end
+    if db and db.trackerCelebrate == false then return "off" end
+    return "card"
+end
+
+function RecapUI:SetMode(mode)
+    if not ns.db then return end
+    if mode ~= "chat" and mode ~= "off" then mode = "card" end
+    ns.db.recapShow = mode
+    if mode ~= "card" and self:IsShown() then self:Hide() end
+end
+
+--- The best drop as a link when the game told us its ID, else its name.
+local function ItemLink(name)
+    local look = ns.Tracker and ns.Tracker:LookOf(name) or {}
+    local id = tonumber(look.id)
+    local color = type(look.color) == "string" and #look.color == 8 and look.color
+        or ns.Util.ItemHex(name, id)
+    if color and id then
+        return ("|c%s|Hitem:%d|h[%s]|h|r"):format(color, id, name)
+    end
+    return ns.Util.ColorItem(name, id, "[" .. name .. "]")
+end
+
+--- The one chat line for `summary`; `last` for the run a logout ended.
+function RecapUI.ChatLine(summary, last)
+    local long = ns.XP and ns.XP.Duration and ns.XP.Duration(summary.seconds or 0)
+        or tostring(math.floor((summary.seconds or 0) / 60))
+    local where = type(summary.zone) == "string" and L.Format("%s in %s", long, summary.zone) or long
+    local line = L.Format(last and "Last time: %s. %s made, %s an hour, %d kills."
+        or "Your run: %s. %s made, %s an hour, %d kills.", where,
+        ns.Value.Coins(summary.copper or 0), ns.Value.Coins(math.floor((summary.rate or 0) + 0.5)),
+        tonumber(summary.kills) or 0)
+    local best = summary.best
+    if type(best) ~= "string" and type(summary.items) == "table" and summary.items[1] then
+        best = summary.items[1].name
+    end
+    if type(best) == "string" and best ~= "" then
+        line = line .. " " .. L.Format("Best: %s", ItemLink(best))
+    end
+    return line
+end
+
+--- Sum up a run the way the player picked: the card, a chat line or nothing.
+function RecapUI:Deliver(summary, title, last)
+    if type(summary) ~= "table" then return end
+    local mode = RecapUI.Mode()
+    if mode == "off" then return end
+    if mode == "chat" then
+        ns.Print(RecapUI.ChatLine(summary, last))
+        return
+    end
+    self:Show(summary, title)
+end
 
 RecapUI.HOLD = 14
 RecapUI.FADE = 0.7
