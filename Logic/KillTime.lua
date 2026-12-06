@@ -231,12 +231,32 @@ function KillTime:Store(me)
     return db.killTime[me]
 end
 
+--- A line's record in `all`. A mob killed in a second zone gets a line for
+--- each zone (Tracker:IsSplit) and its key changes from its name to the
+--- zone's: until a zone's line has fights of its own it reads the name's,
+--- so the time does not start over.
+local function Kept(all, key)
+    local mob = all[key]
+    if type(mob) == "table" then return mob, true end
+    local name, zone = key, nil
+    if ns.Tracker and ns.Tracker.SplitKey then name, zone = ns.Tracker.SplitKey(key) end
+    if zone and type(name) == "string" and type(all[name]) == "table" then return all[name], false end
+    return nil
+end
+
 function KillTime:Record(me, key, seconds)
     if type(key) ~= "string" or type(seconds) ~= "number" then return end
     local store = self:Store(me)
     if not store then return end
-    local mob = store[key]
-    if type(mob) ~= "table" then mob = { n = 0, avg = 0 }; store[key] = mob end
+    local mob, own = Kept(store, key)
+    if not mob then
+        mob = { n = 0, avg = 0 }
+        store[key] = mob
+    elseif not own then
+        -- The first fight on a zone's line carries on from the name's.
+        mob = { n = tonumber(mob.n) or 0, avg = tonumber(mob.avg) or 0 }
+        store[key] = mob
+    end
     local n = math.min((tonumber(mob.n) or 0) + 1, self.KEEP)
     local avg = tonumber(mob.avg) or 0
     mob.avg = avg + (seconds - avg) / n
@@ -249,7 +269,7 @@ function KillTime:For(key)
     local me = self:Me()
     local db = ns.db
     local all = me and type(db) == "table" and type(db.killTime) == "table" and db.killTime[me]
-    local mob = type(all) == "table" and all[key]
+    local mob = type(all) == "table" and type(key) == "string" and Kept(all, key)
     if type(mob) ~= "table" then return 0, nil end
     local n = tonumber(mob.n) or 0
     if n < self.NEED then return n, nil end

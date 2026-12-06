@@ -90,6 +90,27 @@ suite.check("the board over frames leaves pasted kills out",
 Rankings:SetMineOnly(false)
 suite.check("off again, the bat is back", Find(Rankings:Build().measured, "Friend Bat") ~= nil)
 
+-- The rank on the Kills & Loot cards and the rank-up pop-up read the same
+-- board (RankUp), so the tick lays their order out again. It used to keep
+-- the old order until the next login (found 2026-12-04).
+local RankUp = ns.RankUp
+RankUp:Forget()
+RankUp:BuildNow()
+suite.check("unticked, the bat has a rank on the cards", RankUp:RankOf("Friend Bat") ~= nil)
+local wolfWas = RankUp:RankOf("Own Wolf")
+Rankings:SetMineOnly(true)
+suite.check("ticking it drops the old order at once", RankUp:RankOf("Friend Bat") == nil)
+RankUp:BuildNow()
+suite.check("ticked, the bat has no rank on the cards", RankUp:RankOf("Friend Bat") == nil)
+local onBoard = Rankings:Build()
+suite.check("ticked, the cards' rank is the tab's",
+    RankUp:RankOf("Own Wolf") == Find(onBoard.measured, "Own Wolf").rank,
+    tostring(RankUp:RankOf("Own Wolf")))
+Rankings:SetMineOnly(false)
+suite.check("unticking it drops the order too", RankUp:RankOf("Own Wolf") == nil)
+RankUp:BuildNow()
+suite.check("unticked again, the old rank is back", RankUp:RankOf("Own Wolf") == wolfWas)
+
 -- The tab's tick box and Settings say the same.
 ns.UI:Show()
 ns.UI:ShowTab("rankings")

@@ -80,9 +80,13 @@ function RecapUI.ChatLine(summary, last)
 end
 
 --- Sum up a run the way the player picked: the card, a chat line or nothing.
-function RecapUI:Deliver(summary, title, last)
+--- `asked` is a run the player ended by hand (Stop on the session timer):
+--- with no pick made yet it shows the card, whatever Milestone Fanfare says,
+--- as it did before there was a choice.
+function RecapUI:Deliver(summary, title, last, asked)
     if type(summary) ~= "table" then return end
     local mode = RecapUI.Mode()
+    if asked and not (ns.db and ns.db.recapShow) then mode = "card" end
     if mode == "off" then return end
     if mode == "chat" then
         ns.Print(RecapUI.ChatLine(summary, last))

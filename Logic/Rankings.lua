@@ -208,6 +208,9 @@ function Rankings:SetMineOnly(on)
     on = on and true or false
     if (ns.db.rankingsMineOnly == true) == on then return end
     ns.db.rankingsMineOnly = on
+    -- Rankings:Entry follows the tick wherever it is asked, so the rank-up
+    -- order (the cards' ranks, the pop-up) is laid out again too.
+    self.outsideVersion = self.outsideVersion + 1
     if ns.RankingsUI then ns.RankingsUI:Refresh() end
 end
 

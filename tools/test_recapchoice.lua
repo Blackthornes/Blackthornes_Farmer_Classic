@@ -118,4 +118,29 @@ controls.recapShow:Pick(3)
 suite.check("picking Off saves it", ns.db.recapShow == "off")
 Recap:SetMode("card")
 
+-- Stop on the session timer asks for the recap, so the card shows for a
+-- player with Milestone Fanfare off who never picked a Run Recap. It showed
+-- before the choice went in, and then stopped (found 2026-12-04).
+ns.db.recapShow = nil
+ns.db.trackerCelebrate = false
+Recap:Hide()
+ClearChat()
+Timer:SetOn(true)
+Timer:Start()
+Timer:Stop()
+suite.check("Stop shows the card with the fanfare off", Recap:IsShown() and #env.chat == 0)
+Recap:Hide()
+Recap:Deliver(summary, "YOUR RUN")
+suite.check("a run that ends by itself still shows nothing then", not Recap:IsShown() and #env.chat == 0)
+ns.db.recapShow = "off"
+Timer:Start()
+Timer:Stop()
+suite.check("Stop follows Off once it is picked", not Recap:IsShown() and #env.chat == 0)
+ns.db.recapShow = "chat"
+Timer:Start()
+Timer:Stop()
+suite.check("Stop follows Chat Line once it is picked", Said("Your run:") ~= nil and not Recap:IsShown())
+ns.db.recapShow = nil
+ns.db.trackerCelebrate = nil
+
 suite.done()

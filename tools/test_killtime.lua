@@ -249,4 +249,29 @@ suite.check("Rankings sorts fastest first", sorted[1].mob == "Worg" and sorted[2
 suite.check("and mobs short of 5 fights go last", sorted[3].mob == "Plainstrider")
 ns.db.rankingsSort = nil
 
+-- A mob killed in a second zone gets a line for each zone (Tracker:IsSplit),
+-- and its key changes from its name to the zone's. Its time comes along: it
+-- used to go blank and count again from 0 of 5 (found 2026-12-04).
+do
+    local me = KillTime:Me()
+    for _ = 1, 5 do KillTime:Record(me, "Moor Cat", 12) end
+    suite.check("the cat's time shows under its name", KillTime:Seconds("Moor Cat") == 12)
+    local mob = ns.Tracker:GetMob("Moor Cat")
+    mob.kills = 6
+    mob.zones = { ["Silverpine Forest"] = { kills = 5 }, ["Hillsbrad Foothills"] = { kills = 1 } }
+    local here = ns.Tracker.ZoneKey("Moor Cat", "Silverpine Forest")
+    local there = ns.Tracker.ZoneKey("Moor Cat", "Hillsbrad Foothills")
+    suite.check("the cat is split by zone now", ns.Tracker:IsSplit("Moor Cat"))
+    suite.check("its time shows on the first zone's line", KillTime:Seconds(here) == 12, tostring(KillTime:Seconds(here)))
+    suite.check("and on the second zone's line", KillTime:Seconds(there) == 12)
+    suite.check("the tooltip line is the time, not a count",
+        (KillTime:Line(here)) == "Kill Time: 12 sec", tostring((KillTime:Line(here))))
+    -- A new fight in one zone carries on from the kept time.
+    KillTime:Record(me, there, 18)
+    local n, seconds = KillTime:For(there)
+    suite.check("a new fight there carries on from it", n == 6 and seconds == 13, tostring(n) .. " " .. tostring(seconds))
+    suite.check("the other zone keeps the time it had", KillTime:Seconds(here) == 12)
+    suite.check("the name's own record is left as it was", ns.db.killTime[me]["Moor Cat"].n == 5)
+end
+
 suite.done()
