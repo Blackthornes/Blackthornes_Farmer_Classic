@@ -159,6 +159,14 @@ Copied over since, one at a time:
 - `1a145c0`, `31e6f5c` and `4021188` the arrow put away for good: its close
   gem (or TomTom's arrow cleared) cancels what it tracked, and a newer
   Blackthornes arrow puts it away (2026-12-06, as they are).
+- Shared fixes (2026-12-06, the same in all five): `b16792e` notes pushed
+  out are reused (`UI/Notice.lua`; its HouseKit part has nothing to fix on
+  Era); `07b3699` an addon drawer that takes the minimap button keeps it
+  (`UI/SharedMinimap.lua` FILE_VERSION 4, `SharedMinimap.TakenAway`);
+  `e408e2f` vendor pop-ups show over the one window (`UI/SharedWindow.lua`
+  FILE_VERSION 10, `SharedWindow.STRATA`, `Strata`, the vendor's `below`).
+  Not taken: `bd73884` (a launcher needs another library), `564cda0` and
+  `d12dbff` (built on Forever's newer window, which Era's has not caught up to).
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
