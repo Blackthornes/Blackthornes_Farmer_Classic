@@ -897,6 +897,15 @@ function SettingsUI:BuildTallyPage()
     end, false)
     controls.keepPanel:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- Grow Upward: the panel keeps its bottom edge and grows up (the owner
+    -- said build it as an option, 2026-11-30). Off unless ticked.
+    local growRow = pages:Row("tally", 1, L["Grow Upward:"],
+        L["Kills & Loot keeps its bottom edge where you put it and grows up."])
+    controls.trackerGrowUp = Widgets.CreateCheckbox(growRow, L["On"], function(checked)
+        ns.TrackerUI:SetGrowUp(checked)
+    end, false)
+    controls.trackerGrowUp:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     local groupRow = pages:Row("tally", 1, L["Move in a Group:"],
         L["Moves the panel away from party and raid frames. Drag it while in a group to pick the spot."])
 
@@ -2058,6 +2067,7 @@ function SettingsUI:Refresh()
     controls.sessionTimer:SetChecked(db.sessionTimer == true)
     controls.sessionTimerAutoPause:SetChecked(db.sessionTimerAutoPause ~= false)
     controls.sessionTimerAutoPause:SetDisabled(db.sessionTimer ~= true)
+    controls.trackerGrowUp:SetChecked(db.trackerGrowUp == true)
     controls.searchNames:SetChecked(db.searchNames ~= false)
     controls.seeThrough:SetValue(db.trackerSeeThrough == true and ns.TrackerUI:SeeThroughLevel() or 0, true)
     controls.goalsSeeThrough:SetValue(ns.SeeThrough:Level("goals"), true)

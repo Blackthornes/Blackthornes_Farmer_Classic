@@ -2185,6 +2185,8 @@ L["Click the bar to keep the list open."] = "Haz clic en la barra para dejar la 
 -- Run graph and the Run Recap that stays (2026-11-26)
 L["Run Graph:"] = "Gráfica de la ronda:"
 L["A small graph of your gold per hour on Kills & Loot."] = "Una pequeña gráfica de tu oro por hora en Muertes y botín."
+L["Grow Upward:"] = "Crecer hacia arriba:"
+L["Kills & Loot keeps its bottom edge where you put it and grows up."] = "Kills & Loot mantiene su borde inferior donde lo pones y crece hacia arriba."
 L["Run Recap Stays:"] = "El resumen se queda:"
 L["The Run Recap stays until you close it."] = "El resumen de la ronda se queda hasta que lo cierres."
 L["%d%% over your usual here"] = "%d%% por encima de lo normal aquí"

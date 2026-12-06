@@ -447,6 +447,7 @@ local DEFAULTS = {
     trackerY = -190,
     -- In a party or raid, step aside from the group frames.
     trackerDodgeGroup = true,
+    trackerGrowUp = false,
 
     -- Markers where herbs and ore were gathered, on the world map and the
     -- minimap. Each can be turned off on its own.

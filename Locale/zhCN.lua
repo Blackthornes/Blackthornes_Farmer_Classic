@@ -2179,6 +2179,8 @@ L["Click the bar to keep the list open."] = "点击细条可让列表保持打�
 -- Run graph and the Run Recap that stays (2026-11-26)
 L["Run Graph:"] = "本轮图表："
 L["A small graph of your gold per hour on Kills & Loot."] = "在击杀与战利品上显示你每小时金币的小图表。"
+L["Grow Upward:"] = "向上增长："
+L["Kills & Loot keeps its bottom edge where you put it and grows up."] = "Kills & Loot 的下边缘留在你放的位置，向上增长。"
 L["Run Recap Stays:"] = "本轮回顾保留："
 L["The Run Recap stays until you close it."] = "本轮回顾会一直保留，直到你关闭它。"
 L["%d%% over your usual here"] = "比你在这里的平常高 %d%%"

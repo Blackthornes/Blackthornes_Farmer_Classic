@@ -2186,6 +2186,8 @@ L["Click the bar to keep the list open."] = "Щёлкни по полосе, ч�
 -- Run graph and the Run Recap that stays (2026-11-26)
 L["Run Graph:"] = "График захода:"
 L["A small graph of your gold per hour on Kills & Loot."] = "Небольшой график твоего золота в час в «Убийства и добыча»."
+L["Grow Upward:"] = "Расти вверх:"
+L["Kills & Loot keeps its bottom edge where you put it and grows up."] = "Kills & Loot держит нижний край там, где ты его поставил, и растёт вверх."
 L["Run Recap Stays:"] = "Итоги остаются:"
 L["The Run Recap stays until you close it."] = "Итоги захода остаются, пока ты их не закроешь."
 L["%d%% over your usual here"] = "на %d%% выше обычного здесь"
