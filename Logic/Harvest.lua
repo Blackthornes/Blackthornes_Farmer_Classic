@@ -133,8 +133,18 @@ local function Readable(value)
     return copy
 end
 
+--- True for a value the game hides (`issecretvalue`); false where the
+--- client has no such test.
+local function IsSecret(value)
+    local test = _G.issecretvalue
+    if type(test) ~= "function" then return false end
+    local ok, secret = pcall(test, value)
+    return not ok or secret == true
+end
+
 --- `value` as a plain number, or nil if this client will not let us read it.
 local function ReadableNumber(value)
+    if IsSecret(value) then return nil end
     local kind = type(value)
 
     -- "12" would coerce to 12 in the arithmetic below, and a level that
@@ -151,6 +161,7 @@ end
 -- The kill tracker reads the same loot window and the same target, so it reads
 -- them through the same two doors.
 Harvest.Readable = Readable
+Harvest.IsSecret = IsSecret
 Harvest.ReadableNumber = ReadableNumber
 
 --- Is the tooltip showing a unit or an item, rather than a world object such
