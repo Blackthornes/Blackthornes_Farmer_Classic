@@ -1,9 +1,10 @@
 -- Kill Time: how long this character takes to kill a mob (Logic/KillTime.lua).
 --
--- What matters: a clean solo fight is timed from combat start to the mob's
--- death; the time shows after 5 fights, grey "2 of 5 fights" before; group
--- fights, instances, a second mob on you, a switch to another mob, a mob
--- another player tapped and your own death are left out; nothing is saved
+-- What matters: each mob is timed from when it joins the fight to its
+-- death; the time shows after 5 fights, grey "2 of 5 fights" before; party
+-- fights and pulls straight after a kill count; raids, instances, a mob
+-- already on you when picked, a switch to another mob, a mob another player
+-- tapped and your own death are left out; nothing is saved
 -- when the character's GUID can't be read; each character keeps its own;
 -- the tooltip line follows its Off, Shift or Always stepper; Rankings sorts
 -- by it with blanks last.
@@ -17,6 +18,11 @@ local KillTime = ns.KillTime
 local now = 1000
 _G.GetTime = function() return now end
 _G.UnitCanAttack = function(_, unit) return unit == "target" end
+-- nil when a test mob doesn't say: the client won't tell.
+_G.UnitAffectingCombat = function(unit)
+    if unit == "target" and env.world.target then return env.world.target.inCombat end
+    return nil
+end
 
 KillTime:OnEnable()
 local fire = ns.eventFrame:GetScript("OnEvent")
@@ -36,6 +42,7 @@ end
 local function Fight(seconds, opts)
     opts = opts or {}
     local mob = NewMob(opts.name)
+    mob.inCombat = true
     fire(ns.eventFrame, "PLAYER_REGEN_DISABLED")
     if opts.during then opts.during(mob) end
     now = now + seconds
@@ -75,12 +82,21 @@ suite.check("in plain white", grey == false)
 local saved = ns.db.killTime and ns.db.killTime["Player-1-Blackthornes"]
 suite.check("kept under the character's GUID", type(saved) == "table" and saved.Worg ~= nil)
 
--- Left out: a group.
+-- Counted: a friend in your party (found 2026-12-05: every fight with a
+-- friend was left out, so the column stayed blank).
 local n = Kept()
 _G.IsInGroup = function() return true end
-Fight(40)
+Fight(14)
 _G.IsInGroup = nil
-suite.check("a group fight is left out", Kept() == n)
+suite.check("a fight with a friend in your party counts", Kept() == n + 1)
+n = Kept()
+
+-- Left out: a raid.
+_G.IsInGroup = function() return true end
+_G.IsInRaid = function() return true end
+Fight(40)
+_G.IsInGroup, _G.IsInRaid = nil, nil
+suite.check("a raid fight is left out", Kept() == n)
 
 -- Left out: a dungeon.
 _G.IsInInstance = function() return true, "party" end
@@ -88,13 +104,53 @@ Fight(40)
 _G.IsInInstance = nil
 suite.check("a dungeon fight is left out", Kept() == n)
 
--- Left out: still in combat well after the mob died (two on you).
-Fight(40, { after = 6 })
-suite.check("a second mob on you leaves it out", Kept() == n)
+-- Counted: still in combat after the mob died (the pet or a friend is on
+-- the next one).
+Fight(14, { after = 6 })
+suite.check("staying in combat after the kill still counts", Kept() == n + 1)
+n = Kept()
+
+-- Counted: a chain of pulls without leaving combat (found 2026-12-05: only
+-- the last mob before combat ended could count, and mostly none did).
+do
+    local before = Kept("Basilisk")
+    local first = NewMob("Basilisk")
+    first.inCombat = true
+    fire(ns.eventFrame, "PLAYER_REGEN_DISABLED")
+    now = now + 12
+    first.dead = true
+    KillTime:Check()
+    -- The next one, picked while still in combat and not yet pulled.
+    now = now + 3
+    local second = NewMob("Basilisk")
+    second.inCombat = false
+    fire(ns.eventFrame, "PLAYER_TARGET_CHANGED")
+    now = now + 2
+    second.inCombat = true
+    KillTime:Check()
+    now = now + 12
+    second.dead = true
+    KillTime:Check()
+    -- One already on you when picked can't be timed.
+    local third = NewMob("Basilisk")
+    third.inCombat = true
+    fire(ns.eventFrame, "PLAYER_TARGET_CHANGED")
+    now = now + 5
+    third.dead = true
+    KillTime:Check()
+    now = now + 0.2
+    fire(ns.eventFrame, "PLAYER_REGEN_ENABLED")
+    now = now + 30
+    local count, _ = Kept("Basilisk")
+    suite.check("each mob in a chain of pulls counts", count == before + 2, tostring(count))
+    local kept = ns.db.killTime["Player-1-Blackthornes"].Basilisk
+    suite.check("timed from its pull, not from when combat began", kept and math.abs(kept.avg - 12) < 0.01,
+        kept and tostring(kept.avg))
+end
 
 -- Left out: switching to another live mob mid-fight.
 Fight(40, { during = function()
-    NewMob("Worg")
+    NewMob("Worg").inCombat = true
     fire(ns.eventFrame, "PLAYER_TARGET_CHANGED")
 end })
 suite.check("switching to another mob leaves it out", Kept() == n)

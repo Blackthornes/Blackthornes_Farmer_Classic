@@ -3,19 +3,21 @@
 -- 2026-12-03, from a mockup, and may take it back out). Shown on the mob's
 -- tooltip ("Kill Time: 14 sec") and in a KILL TIME column on Rankings.
 --
--- A fight is timed from the moment you go into combat to the moment its mob
--- dies. Only clean fights count: on your own, outside dungeons and raids,
--- one mob at a time. A fight is left out when:
---   * you are in a group, or inside an instance (where the client hands out
+-- Each mob is timed on its own, from the moment it joins the fight to the
+-- moment it dies, so pulls straight after a kill count too. A fight with a
+-- friend in your party counts; your pet never matters. A mob is left out
+-- when:
+--   * you are in a raid or inside an instance (where the client hands out
 --     secret values), or the client will not say which character is playing;
---   * you switch to another live mob mid-fight, or you are still in combat
---     a moment after your mob died (something else was on you);
+--   * it was already fighting you before you picked it, or you switched to
+--     another live mob before it died;
 --   * the mob was another player's, or you died.
 -- Health is never read as a number (Forever makes it secret); only "dead or
--- not" is asked, inside a pcall.
+-- not" and "in combat or not" are asked, inside a pcall.
 --
--- Light by design: no OnUpdate and nothing between fights. UNIT_HEALTH is
--- heard for the target alone, and only while a fight is on.
+-- Light by design: nothing runs between fights. In combat a ticker looks at
+-- the target a few times a second, and UNIT_HEALTH is heard for the target
+-- alone where the client sends it.
 --
 -- Saved account wide as `killTime[character GUID][mob key] = { n, avg }`
 -- (never rename it). `avg` is a running mean that weighs the last
@@ -35,8 +37,8 @@ local KillTime = ns.NewModule("KillTime")
 KillTime.NEED = 5
 -- How many recent fights the mean follows.
 KillTime.KEEP = 20
--- Still in combat this long after your mob died: another mob was on you.
-KillTime.GRACE = 2
+-- A mob picked this soon after combat starts is the one that started it.
+KillTime.GRACE = 1
 -- A fight longer than this was not a normal kill.
 KillTime.LONGEST = 600
 
@@ -58,6 +60,20 @@ local function Ask(fn, ...)
     return answer
 end
 
+--- Is the target in combat: true, false, or nil when the client won't say.
+local function TargetInCombat()
+    local fn = _G.UnitAffectingCombat
+    if type(fn) ~= "function" then return nil end
+    local ok, value = pcall(fn, "target")
+    if not ok then return nil end
+    local readable, answer = pcall(function()
+        if value == nil then return nil end
+        return value == true or value == 1
+    end)
+    if not readable then return nil end
+    return answer
+end
+
 local function Readable(value)
     return ns.Harvest and ns.Harvest.Readable(value) or nil
 end
@@ -72,9 +88,9 @@ function KillTime:Me()
     return nil
 end
 
---- Solo and outside every instance. Any doubt counts as not.
-function KillTime:Solo()
-    if type(_G.IsInGroup) == "function" and Ask(_G.IsInGroup) ~= false then return false end
+--- Outside raids and every instance. A party is fine: most players level
+--- with a friend, and a pet never counts as one. Any doubt counts as not.
+function KillTime:Allowed()
     if Ask(_G.IsInRaid) then return false end
     if type(_G.IsInInstance) == "function" then
         local ok, inside = pcall(_G.IsInInstance)
@@ -110,11 +126,16 @@ function KillTime:Target()
     return guid, key
 end
 
---- Is the target the fight's mob, and dead?
-function KillTime:TargetDied(guid)
-    if type(UnitGUID) ~= "function" then return false end
+--- The target's GUID, if the client will say.
+local function TargetGUID()
+    if type(UnitGUID) ~= "function" then return nil end
     local ok, value = pcall(UnitGUID, "target")
-    if not ok or Readable(value) ~= guid then return false end
+    return ok and Readable(value) or nil
+end
+
+--- Is the target the mob with this GUID, and dead?
+function KillTime:TargetDied(guid)
+    if TargetGUID() ~= guid then return false end
     return Ask(_G.UnitIsDead, "target") == true
 end
 
@@ -122,7 +143,16 @@ end
 -- The fight
 --------------------------------------------------------------------------------
 
--- The fight going on: { start, guid, key, me, deadAt, spoiled }.
+-- Each mob is timed on its own, so a pull straight after a kill counts too
+-- (found 2026-12-05: timing whole stretches of combat left out every chain
+-- of pulls, and the solo rule left out every fight with a friend).
+--
+-- The combat going on: { start, me, spoiled, clock, watch, skip }.
+--   clock = { guid, key, start }: the mob being timed.
+--   watch = { guid, key }: a mob targeted before it was in the fight; its
+--     clock starts when it joins.
+--   skip[guid]: mobs that can't be timed this combat (already fighting
+--     before we could see, tapped by another player, or left mid-fight).
 KillTime.fight = nil
 
 function KillTime:Spoil(why)
@@ -133,70 +163,122 @@ function KillTime:Spoil(why)
     end
 end
 
---- Take the target as the fight's mob, or spoil the fight when it is a
---- second live mob.
-function KillTime:NoteTarget()
+--- Take a live target: time it, watch it, or skip it.
+function KillTime:Take(guid, key)
     local fight = self.fight
-    if not fight or fight.spoiled or fight.deadAt then return end
-    local guid, key = self:Target()
-    if not guid then return end
-    if fight.guid == nil then
-        if Ask(_G.UnitIsTapDenied, "target") then return self:Spoil("tapped") end
-        fight.guid, fight.key = guid, key
-    elseif fight.guid ~= guid then
-        self:Spoil("second mob")
+    if fight.skip[guid] then return end
+    if fight.clock and fight.clock.guid == guid then return end
+    if fight.watch and fight.watch.guid == guid then return end
+
+    local switched = false
+    if fight.clock then
+        -- Left a live mob mid-fight: its time would be wrong.
+        fight.skip[fight.clock.guid] = true
+        fight.clock = nil
+        switched = true
     end
+    fight.watch = nil
+    if Ask(_G.UnitIsTapDenied, "target") then fight.skip[guid] = true return end
+
+    local inCombat = TargetInCombat()
+    local now = Now()
+    if inCombat == false then
+        fight.watch = { guid = guid, key = key }
+    elseif not switched and now - fight.start <= self.GRACE then
+        -- The mob that started this combat.
+        fight.clock = { guid = guid, key = key, start = fight.start }
+    elseif inCombat == nil and not switched then
+        -- The client won't say if it was already fighting: start now.
+        fight.clock = { guid = guid, key = key, start = now }
+    else
+        -- It was on you before we could start its clock.
+        fight.skip[guid] = true
+    end
+end
+
+--- Look at the target: a timed mob died, a watched mob joined the fight,
+--- or a new mob was picked.
+function KillTime:Check()
+    local fight = self.fight
+    if not fight or fight.spoiled then return end
+    if Ask(_G.UnitIsDeadOrGhost, "player") then return self:Spoil("died") end
+
+    local clock = fight.clock
+    if clock and self:TargetDied(clock.guid) then
+        fight.clock = nil
+        fight.skip[clock.guid] = true
+        local seconds = Now() - clock.start
+        if seconds > 0 and seconds <= self.LONGEST and self:Me() == fight.me then
+            self:Record(fight.me, clock.key, seconds)
+            return seconds
+        end
+        return nil
+    end
+
+    local guid, key = self:Target()
+    if not guid then return nil end
+    local watch = fight.watch
+    if watch and watch.guid == guid then
+        if TargetInCombat() == true then
+            fight.clock = { guid = guid, key = watch.key, start = Now() }
+            fight.watch = nil
+        end
+        return nil
+    end
+    self:Take(guid, key)
+    return nil
 end
 
 function KillTime:OnCombatStart()
-    local fight = { start = Now() }
+    local fight = { start = Now(), skip = {} }
     self.fight = fight
     fight.me = self:Me()
     if not fight.me then return self:Spoil("no guid") end
-    if not self:Solo() then return self:Spoil("group") end
+    if not self:Allowed() then return self:Spoil("raid or instance") end
     self:Listen(true)
-    self:NoteTarget()
+    self:Check()
 end
 
---- The target's health moved: note the moment it died.
+--- Kept for the health event and older callers: look at the target.
 function KillTime:OnHealth(unit)
-    local fight = self.fight
-    if unit ~= "target" or not fight or fight.spoiled or fight.deadAt or not fight.guid then return end
-    if self:TargetDied(fight.guid) then
-        fight.deadAt = Now()
-        self:Listen(false)
-    end
+    if unit ~= "target" then return end
+    return self:Check()
 end
 
 function KillTime:OnCombatEnd()
     local fight = self.fight
+    if not fight then return nil end
+    -- The last mob often dies as combat ends: look once more.
+    local seconds = nil
+    if not fight.spoiled and self:Allowed() then seconds = self:Check() end
     self.fight = nil
     self:Listen(false)
-    if not fight or fight.spoiled or not fight.guid then return nil end
-
-    local now = Now()
-    -- No health event heard: the end of combat is the moment, if it died.
-    local deadAt = fight.deadAt
-    if not deadAt then
-        if not self:TargetDied(fight.guid) then return nil end
-        deadAt = now
-    end
-    if now - deadAt > self.GRACE then return nil end
-    if Ask(_G.UnitIsDeadOrGhost, "player") then return nil end
-    if not self:Solo() then return nil end
-    if self:Me() ~= fight.me then return nil end
-
-    local seconds = deadAt - fight.start
-    if seconds <= 0 or seconds > self.LONGEST then return nil end
-    self:Record(fight.me, fight.key, seconds)
     return seconds
 end
 
 --------------------------------------------------------------------------------
--- UNIT_HEALTH, for the target alone and only during a fight
+-- Watching the target, only during a fight
 --------------------------------------------------------------------------------
 
+-- How often the target is looked at in combat. A few cheap reads of one
+-- unit; nothing is drawn. UNIT_HEALTH, where the client sends it for the
+-- target, makes a kill's moment exact.
+KillTime.TICK = 0.2
+
 function KillTime:Listen(on)
+    if on then
+        if not self.ticker and type(C_Timer) == "table" and type(C_Timer.NewTicker) == "function" then
+            local ok, ticker = pcall(C_Timer.NewTicker, self.TICK, function()
+                local fine, err = pcall(KillTime.Check, KillTime)
+                if not fine then ns.Debug("kill time:", tostring(err)) end
+            end)
+            if ok then self.ticker = ticker end
+        end
+    elseif self.ticker then
+        if type(self.ticker.Cancel) == "function" then pcall(self.ticker.Cancel, self.ticker) end
+        self.ticker = nil
+    end
+
     local frame = self.frame
     if not frame then
         if not on or type(CreateFrame) ~= "function" then return end
@@ -209,8 +291,8 @@ function KillTime:Listen(on)
     end
     if on == self.listening then return end
     if on then
-        -- Without unit filtering it would hear every unit near you: leave it,
-        -- and the end of combat times the kill instead.
+        -- Without unit filtering it would hear every unit near you: leave it
+        -- to the ticker.
         if type(frame.RegisterUnitEvent) ~= "function" then return end
         if pcall(frame.RegisterUnitEvent, frame, "UNIT_HEALTH", "target") then self.listening = true end
     else
@@ -310,7 +392,7 @@ function KillTime:OnEnable()
     end)
     ns.RegisterEvent(self, "PLAYER_TARGET_CHANGED", function()
         if not KillTime.fight then return end
-        local ok, err = pcall(KillTime.NoteTarget, KillTime)
+        local ok, err = pcall(KillTime.Check, KillTime)
         if not ok then ns.Debug("kill time:", tostring(err)) end
     end)
 end
