@@ -189,6 +189,29 @@ function Rankings:NearYou(entry, level)
 end
 
 --------------------------------------------------------------------------------
+-- My data only
+--------------------------------------------------------------------------------
+
+-- The owner said build it (2026-12-03, from a mockup): a tick box on
+-- Rankings that counts only the kills the player made. Kills pasted in
+-- from a friend are left out of each mob before the MIN_KILLS check and the
+-- worth (Tracker:MineOnly); a mob that falls under MIN_KILLS goes to the
+-- list of mobs not ranked yet. Estimates and World Drops are unchanged.
+-- Off unless ticked, kept in `rankingsMineOnly` (account wide, never
+-- rename it). Only the tab's board follows it, as with Near my level.
+function Rankings.MineOnly()
+    return ns.db ~= nil and ns.db.rankingsMineOnly == true
+end
+
+function Rankings:SetMineOnly(on)
+    if not ns.db then return end
+    on = on and true or false
+    if (ns.db.rankingsMineOnly == true) == on then return end
+    ns.db.rankingsMineOnly = on
+    if ns.RankingsUI then ns.RankingsUI:Refresh() end
+end
+
+--------------------------------------------------------------------------------
 -- Outside dungeons only
 --------------------------------------------------------------------------------
 
@@ -455,6 +478,10 @@ end
 
 --- One entry for a mob, or nil when it is on no list.
 function Rankings:Entry(mobName)
+    local Tracker = ns.Tracker
+    if self.MineOnly() and Tracker and Tracker.MineOnly and not Tracker.mineOnly then
+        return Tracker:MineOnly(self.Entry, self, mobName)
+    end
     local value, details = ns.Value:ForMob(mobName)
     local excludeFrom = self.EXCLUDE_FROM[self.Exclude()]
     if value and excludeFrom then value, details = self.WithoutQuality(value, details, excludeFrom) end

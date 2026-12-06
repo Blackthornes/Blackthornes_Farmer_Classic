@@ -440,9 +440,90 @@ function Tracker:Tally(key)
     if type(name) ~= "string" then return nil end
     local mob = self:Store()[name]
     if type(mob) ~= "table" then return nil end
-    if not zone then return mob end
+    if not zone then
+        local mine = self.mineOnly
+        if not mine then return mob end
+        if not mine[name] then mine[name] = self:Mine(name, mob) end
+        return mine[name]
+    end
     local tally = type(mob.zones) == "table" and mob.zones[zone]
     return type(tally) == "table" and tally or nil
+end
+
+--------------------------------------------------------------------------------
+-- My data only
+--------------------------------------------------------------------------------
+
+-- The owner said build it (2026-12-03, from a mockup): Rankings can count
+-- only the kills the player made. Kills pasted in with Take are added to
+-- the same tally, and each paste's ledger (shareIn["import:<id>"], kind
+-- "import") says what it added. Inside Tracker:MineOnly a mob's whole
+-- tally reads less every such ledger's counts. It is a copy, kept for that
+-- one call: the saved counts never change. A zone's line holds no pasted
+-- counts (a paste adds to the mob's whole tally only), so it reads as is.
+-- Other ledgers (the player's other account, the guild) are left in.
+local MINE_ADD = { "kills", "copper", "coinKills" }
+local MINE_MAPS = { "items", "qty", "stacks", "places" }
+
+--- Every pasted-in ledger's counts for one mob, or nil when none has any.
+function Tracker.PastedIn(name)
+    local found
+    local shareIn = ns.db and ns.db.shareIn
+    if type(shareIn) ~= "table" then return nil end
+    for key, held in pairs(shareIn) do
+        if type(key) == "string" and type(held) == "table" and held.kind == "import"
+            and type(held.credit) == "table" and type(held.credit.k) == "table" then
+            local credit = held.credit.k[name]
+            if type(credit) == "table" then
+                found = found or {}
+                found[#found + 1] = credit
+            end
+        end
+    end
+    return found
+end
+
+--- A copy of `mob` less every pasted-in count; `mob` itself when nothing
+--- was pasted in for it. Never below zero.
+function Tracker:Mine(name, mob)
+    local credits = Tracker.PastedIn(name)
+    if not credits then return mob end
+    local copy = {}
+    for field, value in pairs(mob) do copy[field] = value end
+    for _, field in ipairs(MINE_ADD) do
+        local left = tonumber(mob[field])
+        if left then
+            for _, credit in ipairs(credits) do left = left - (tonumber(credit[field]) or 0) end
+            copy[field] = math.max(0, left)
+        end
+    end
+    for _, field in ipairs(MINE_MAPS) do
+        if type(mob[field]) == "table" then
+            local map = {}
+            for key, count in pairs(mob[field]) do map[key] = count end
+            for _, credit in ipairs(credits) do
+                for key, taken in pairs(type(credit[field]) == "table" and credit[field] or {}) do
+                    if tonumber(map[key]) and tonumber(taken) then
+                        map[key] = math.max(0, map[key] - taken)
+                        if map[key] == 0 then map[key] = nil end
+                    end
+                end
+            end
+            copy[field] = map
+        end
+    end
+    return copy
+end
+
+--- Call `fn(...)` with every tally read as the player's own kills only.
+--- Returns what `fn` returns (two values at most).
+function Tracker:MineOnly(fn, ...)
+    if self.mineOnly then return fn(...) end
+    self.mineOnly = {}
+    local ok, first, second = pcall(fn, ...)
+    self.mineOnly = nil
+    if not ok then error(first, 0) end
+    return first, second
 end
 
 --- Call `fn(key, tally)` for every line: each mob by name, or by zone once

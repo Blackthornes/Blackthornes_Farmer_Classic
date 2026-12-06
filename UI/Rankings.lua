@@ -208,6 +208,23 @@ function RankingsUI:Build(frame)
     near:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     self.near = near
 
+    -- Only the kills you made yourself (the owner, 2026-12-03). Off unless
+    -- ticked; Rankings:SetMineOnly redraws. On Era it sits on the second
+    -- line, after Near my level.
+    local mine = Widgets.CreateCheckbox(filters, L["My data only"], function(checked)
+        ns.Rankings:SetMineOnly(checked)
+        if ns.SettingsUI then ns.SettingsUI:Refresh() end
+    end, ns.Rankings.MineOnly())
+    mine:SetPoint("LEFT", near, "RIGHT", 12, 0)
+    mine:HookScript("OnEnter", function(box)
+        if not GameTooltip then return end
+        GameTooltip:SetOwner(box, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:SetText(L["Rankings count only kills you made yourself. Kills pasted in from a friend are left out."], 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    mine:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    self.mine = mine
+
     self.headOffset = offset
 
     -- Where the prices come from, on the right of the chips.
@@ -1402,14 +1419,18 @@ function RankingsUI:FitWorldColumns(rows)
     return want
 end
 
---- How wide the window must be for the top row: the chips, the tick box
---- and the price note beside them, clear of the Settings button. German
---- runs longer, and the note would end in "..." otherwise.
+--- How wide the window must be for the top rows: the chips with the price
+--- note beside them, and under them the tick boxes, clear of the Settings
+--- button. German runs longer, and the note would end in "..." otherwise.
+--- The tick boxes have a row of their own (2026-11-15), so only the chips
+--- share a row with the note.
 function RankingsUI:HeadWidth()
     local button = ns.UI and ns.UI.settingsButton
     local right = (button and button:GetWidth() or 0) + 8 + PADDING
-    return (ns.UI.HEAD_LEFT or PADDING) + (self.headOffset or 0) + 8
-        + Theme.TextWidth("small", self:PriceText()) + 6 + right
+    local chips = (self.chipsEnd or self.headOffset or 0) + 8
+        + Theme.TextWidth("small", self:PriceText()) + 6
+    local ticks = self.ticksEnd or 0
+    return (ns.UI.HEAD_LEFT or PADDING) + math.max(chips, ticks) + right
 end
 
 --- The "Near my level" hover, with the band's numbers.
@@ -1588,6 +1609,7 @@ function RankingsUI:Render(arrive)
     if self.exclude then self.exclude:SetValue(ns.Rankings.Exclude()) end
     if self.vendor then self.vendor:SetChecked(ns.Rankings.VendorOnly()) end
     if self.near then self.near:SetChecked(ns.Rankings.NearLevel()) end
+    if self.mine then self.mine:SetChecked(ns.Rankings.MineOnly()) end
 
     self:ShowWorld()
     if arrive then self.wantArrive = true end

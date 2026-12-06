@@ -821,6 +821,14 @@ function SettingsUI:BuildWindowsPage()
     end, false)
     controls.rankingsNearLevel:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    -- The owner, 2026-12-03: Rankings with only the kills you made.
+    local mineRow = pages:Row("general", 2, L["My Data Only:"],
+        L["Rankings count only kills you made yourself. Kills pasted in from a friend are left out."])
+    controls.rankingsMineOnly = Widgets.CreateCheckbox(mineRow, L["On"], function(checked)
+        ns.Rankings:SetMineOnly(checked)
+    end, false)
+    controls.rankingsMineOnly:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     local _, statsButton = CommandRow(pages, "general", 2, L["Stats:"], nil, L["Open"], "charts")
     controls.statsTab = statsButton
 end
@@ -2055,6 +2063,7 @@ function SettingsUI:Refresh()
     controls.rankingsExclude:SetValue(ns.Rankings.Exclude())
     controls.rankingsVendorOnly:SetChecked(db.rankingsVendorOnly == true)
     if controls.rankingsNearLevel then controls.rankingsNearLevel:SetChecked(db.rankingsNearLevel == true) end
+    if controls.rankingsMineOnly then controls.rankingsMineOnly:SetChecked(db.rankingsMineOnly == true) end
     controls.trashCan:SetChecked(db.trashCan ~= false)
     controls.openNote:SetChecked(db.openNote ~= false)
     controls.lootFeed:SetChecked(db.lootFeed == true)
