@@ -76,7 +76,7 @@ local function Color(key, fallback)
 end
 
 --- The tooltip's line for a mob with `kills` of yours, and its colour.
---- Nil below the 250th.
+--- Nil below the 300th.
 function KillTooltip.MarkLine(kills)
     kills = tonumber(kills) or 0
     local T = ns.Tracker
@@ -408,7 +408,7 @@ function KillTooltip:Decorate(tooltip, data)
     self.writing = true
     if countShows then
         pcall(addLine, tooltip, text, r, g, b)
-        -- The marks of the milestones: its name known at 250, Slayer at 500,
+        -- The marks of the milestones: its name known at 300, Slayer at 500,
         -- Bane at 1000 in legendary orange; from 750 a live one trembles.
         local mark, mr, mg, mb = KillTooltip.MarkLine(KillTooltip.Kills(name))
         if mark then pcall(addLine, tooltip, mark, mr, mg, mb) end

@@ -174,9 +174,9 @@ local crowned = KillPlates:Shown(plates.nameplate1) or ""
 suite.check("the 100th kill puts the crown on its plate",
     crowned:find(ns.TrackerUI.CROWN, 1, true) ~= nil, crowned)
 suite.check("after the count, next to the name", crowned:sub(-#ns.TrackerUI.CROWN) == ns.TrackerUI.CROWN, crowned)
-Kills("Plainstrider", 250)
+Kills("Plainstrider", 300)
 local laurel = Mob("nameplate1", "Plainstrider") or ""
-suite.check("the laurel comes with it from 250", laurel:find("Laurel", 1, true) ~= nil, laurel)
+suite.check("the laurel comes with it from 300", laurel:find("Laurel", 1, true) ~= nil, laurel)
 Kills("Plainstrider", 1000)
 local bane = Mob("nameplate1", "Plainstrider") or ""
 suite.check("the legendary crown at 1000", bane:find(ns.TrackerUI.LEGENDARY_CROWN, 1, true) ~= nil, bane)

@@ -47,11 +47,12 @@ Tracker.CHAMPION_KILLS = CHAMPION_KILLS
 local BANE_KILLS = 1000
 Tracker.BANE_KILLS = BANE_KILLS
 -- On the way between them (2026-10-15, kept quiet the same way): a moment
--- of baby talk at 200, a silver laurel round the crown at 250, Slayer at
--- 500 with the laurel turning gold, a dark laugh at a beast's 666th, and
--- at 750 the mob trembles when you hover it.
+-- of baby talk at 200, a silver laurel round the crown at 300 (250 until
+-- 2026-12-02), Slayer at 500 with the laurel turning gold, a dark laugh at
+-- any mob's 666th (beasts only until 2026-12-02), and at 750 the mob
+-- trembles when you hover it.
 local CUTE_KILLS = 200
-local LAUREL_KILLS = 250
+local LAUREL_KILLS = 300
 local SLAYER_KILLS = 500
 local BEAST_KILLS = 666
 local FEAR_KILLS = 750
@@ -1891,22 +1892,11 @@ function Tracker:Bane(mobName, preview)
         "bane")
 end
 
---- A beast, by its type as seen in game or in the data. Nil until known.
-function Tracker.IsBeast(mobName)
-    local Grinding = ns.Grinding
-    if not (Grinding and Grinding.TypeOf) then return false end
-    local ok, kind = pcall(Grinding.TypeOf, mobName)
-    return ok and kind == "Beast"
-end
-
 --- The kills between the 100th and the 1000th that have a show of their
---- own. The 666th only for a beast.
-function Tracker.IsMilestone(kills, mobName)
-    if kills == CUTE_KILLS or kills == LAUREL_KILLS or kills == SLAYER_KILLS
-        or kills == FEAR_KILLS then
-        return true
-    end
-    return kills == BEAST_KILLS and Tracker.IsBeast(mobName)
+--- own. The 666th for every mob (the owner, 2026-12-02).
+function Tracker.IsMilestone(kills)
+    return kills == CUTE_KILLS or kills == LAUREL_KILLS or kills == SLAYER_KILLS
+        or kills == BEAST_KILLS or kills == FEAR_KILLS
 end
 
 --- Any kill with a fanfare of its own, so nothing else plays a sound over it.

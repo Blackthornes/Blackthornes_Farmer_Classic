@@ -115,7 +115,7 @@ TrackerFX.TAKEOVER = TAKEOVER
 
 -- Kill milestones between the 100th and the 1000th (2026-10-15): hearts
 -- floating up the panel at 200, the Slayer sweep across the screen at 500
--- and the screen's edge flickering red at a beast's 666th.
+-- and the screen's edge flickering red at a mob's 666th.
 local HEARTS = 14
 local HEART_ART = ([[Interface\AddOns\%s\Media\Frame\Heart]]):format(ADDON or "Blackthornes_Farmer")
 local HEART_RISE = 2.2
@@ -162,7 +162,7 @@ local VOICE_QUALITY = 3
 -- for a goal reached (the owner picked both, 2026-10-12), and Whitemane's
 -- "Arise, my champion!" for a mob's 100th kill (2026-10-13). Each waits
 -- VOICE_GAP seconds before it can play again, so it stays a treat.
--- A beast's 666th kill gets a low, dark laugh (2026-10-15).
+-- A mob's 666th kill gets a low, dark laugh (2026-10-15).
 TrackerFX.VOICE = { drop = 550785, goal = 558132, champion = 551838, bane = 558795,
     beast = 542595 }
 local VOICE_GAP = 180
@@ -1095,7 +1095,7 @@ function TrackerFX:Unlocked(info)
 
     -- The 1000th takes the whole screen, panel or no panel, and needs no
     -- banner of its own on the panel.
-    -- A beast's 666th: no banner, only the screen's edge, panel or none.
+    -- A mob's 666th: no banner, only the screen's edge, panel or none.
     if info.beast then
         if level == "full" then self:RedEdge() end
         return
@@ -1298,7 +1298,7 @@ function TrackerFX:SparkBurst()
         stop = function() burst:Hide() end })
 end
 
---- A beast's 666th kill: the edges of the screen flicker red for a moment.
+--- A mob's 666th kill: the edges of the screen flicker red for a moment.
 --- Its own frame over everything, taking no mouse.
 function TrackerFX:RedEdge()
     local edge = self.edge

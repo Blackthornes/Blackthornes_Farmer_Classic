@@ -140,7 +140,7 @@ TrackerUI.CROWN = CROWN
 local LEGENDARY_CROWN = [[|TInterface\GroupFrame\UI-Group-LeaderIcon:0:0:0:0:16:16:0:16:0:16:255:150:40|t]]
 TrackerUI.LEGENDARY_CROWN = LEGENDARY_CROWN
 local LEGENDARY = "ffff8000"
--- On the way (2026-10-15): from 250 kills a laurel branch each side of the
+-- On the way (2026-10-15): from 300 kills a laurel branch each side of the
 -- crown, silver, gold from 500; from 750 the crown warms toward orange; at
 -- 1000 the laurel turns legendary with it. Our own art, tinted here.
 local LAUREL_ART = ([[Interface\AddOns\%s\Media\Frame\Laurel]]):format(ADDON or "Blackthornes_Farmer")

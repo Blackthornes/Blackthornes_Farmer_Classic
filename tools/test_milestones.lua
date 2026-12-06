@@ -1,7 +1,8 @@
 -- The kill milestones between the 100th and the 1000th (2026-10-15, kept
 -- quiet like the others): baby talk and hearts at 200, a silver laurel at
--- 250, Slayer across the screen at 500 with the laurel turning gold, a
--- dark laugh and a red edge at a beast's 666th, and at 750 a live mob
+-- 300 (250 until 2026-12-02), Slayer across the screen at 500 with the
+-- laurel turning gold, a dark laugh and a red edge at any mob's 666th
+-- (beasts only until 2026-12-02), and at 750 a live mob
 -- trembles on its tooltip. The owner's typed tests play each one without
 -- touching anything saved.
 
@@ -57,15 +58,17 @@ Loot(MOB)
 -- Which kills count
 --------------------------------------------------------------------------------
 
-suite.check("200, 250, 500 and 750 are milestones", Tracker.IsMilestone(200, MOB)
-    and Tracker.IsMilestone(250, MOB) and Tracker.IsMilestone(500, MOB)
+suite.check("200, 300, 500 and 750 are milestones", Tracker.IsMilestone(200, MOB)
+    and Tracker.IsMilestone(300, MOB) and Tracker.IsMilestone(500, MOB)
     and Tracker.IsMilestone(750, MOB))
 suite.check("others are not", not Tracker.IsMilestone(199, MOB)
-    and not Tracker.IsMilestone(300, MOB) and not Tracker.IsMilestone(1000, MOB))
-suite.check("666 is not, for a mob that is no beast", not Tracker.IsMilestone(666, MOB))
+    and not Tracker.IsMilestone(301, MOB) and not Tracker.IsMilestone(1000, MOB))
+suite.check("the laurel moved: 250 is no longer one", not Tracker.IsMilestone(250, MOB)
+    and not Tracker.HasFanfare(250, MOB))
+suite.check("666 is, for a mob that is no beast", Tracker.IsMilestone(666, MOB))
 ns.db.creatureTypes = ns.db.creatureTypes or {}
 ns.db.creatureTypes["Mangy Wolf"] = "Beast"
-suite.check("666 is, for a beast", Tracker.IsMilestone(666, "Mangy Wolf"))
+suite.check("666 is, for a beast too", Tracker.IsMilestone(666, "Mangy Wolf"))
 suite.check("a fanfare kill silences the rank-up chime", Tracker.HasFanfare(500, MOB)
     and Tracker.HasFanfare(100, MOB) and not Tracker.HasFanfare(501, MOB))
 
@@ -91,17 +94,23 @@ suite.check("still a plain crown at 201", BandOf(MOB).left:find(TUI.CROWN, 1, tr
     and not BandOf(MOB).left:find("Laurel", 1, true), BandOf(MOB).left)
 
 --------------------------------------------------------------------------------
--- 250: the silver laurel
+-- 300: the silver laurel (250 until 2026-12-02)
 --------------------------------------------------------------------------------
 
-chat, sound = KillTo(MOB, 250)
-suite.check("the 250th knows your name", chat:find("They know your name now.", 1, true) ~= nil, chat)
+chat = KillTo(MOB, 250)
+suite.check("nothing at the 250th now", not chat:find("They know your name now.", 1, true), chat)
+suite.check("and no laurel yet at 250", not BandOf(MOB).left:find("Laurel", 1, true), BandOf(MOB).left)
+suite.check("no tooltip line yet at 299", KillTooltip.MarkLine(299) == nil)
+chat, sound = KillTo(MOB, 300)
+suite.check("the 300th knows your name", chat:find("They know your name now.", 1, true) ~= nil, chat)
 suite.check("with a soft chime", sound == Tracker.SOUNDS.laurel, sound)
 suite.check("the laurel wraps the crown", BandOf(MOB).left:find("Laurel", 1, true) ~= nil
     and BandOf(MOB).left:find(TUI.CROWN, 1, true) ~= nil, BandOf(MOB).left)
 suite.check("in silver", BandOf(MOB).left:find(":205:215:230|t", 1, true) ~= nil, BandOf(MOB).left)
-suite.check("the tooltip says so", KillTooltip.MarkLine(250) == "They know your name.")
-suite.check("nothing below it", KillTooltip.MarkLine(249) == nil)
+suite.check("in its own words", chat:find("300 kills of", 1, true) ~= nil, chat)
+suite.check("the tooltip says so", KillTooltip.MarkLine(300) == "They know your name.")
+chat = KillTo(MOB, 301)
+suite.check("only once: nothing at 301", not chat:find("They know your name now.", 1, true), chat)
 
 --------------------------------------------------------------------------------
 -- 500: Slayer
@@ -121,12 +130,14 @@ suite.check("and the sweep is gone after a few seconds", not FX.stage:IsShown())
 suite.check("the tooltip says Slayer", KillTooltip.MarkLine(600) == "Slayer of its kind")
 
 --------------------------------------------------------------------------------
--- 666: only for a beast
+-- 666: every mob (beasts only until 2026-12-02)
 --------------------------------------------------------------------------------
 
+FX.saidAt = {}
 chat = KillTo(MOB, 666)
-suite.check("nothing at a humanoid's 666th", not chat:find("dark", 1, true)
-    and not (FX.edge and FX.edge:IsShown()), chat)
+suite.check("a humanoid's 666th: something dark", chat:find("Something dark is watching.", 1, true) ~= nil, chat)
+suite.check("its screen's edge flickers red", FX.edge and FX.edge:IsShown())
+for _ = 1, 15 do FX:StepEdge(0.1) end
 
 local WOLF = "Mangy Wolf"
 Loot(WOLF)
