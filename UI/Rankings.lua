@@ -219,7 +219,7 @@ function RankingsUI:Build(frame)
     mine:HookScript("OnEnter", function(box)
         if not GameTooltip then return end
         GameTooltip:SetOwner(box, "ANCHOR_BOTTOMLEFT")
-        GameTooltip:SetText(L["Rankings count only kills you made yourself. Kills pasted in from a friend are left out."], 1, 1, 1, 1, true)
+        GameTooltip:SetText(L["Rankings count only kills you made yourself."], 1, 1, 1, 1, true)
         GameTooltip:Show()
     end)
     mine:HookScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
