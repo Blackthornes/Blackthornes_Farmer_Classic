@@ -103,8 +103,21 @@ L["take another player's counts in: paste what they sent you"] = "收下另一�
 
 -- UI/Import.lua
 L["Take data"] = "收下数据"
-L["Click the box and press Ctrl+V to paste what another player sent you (the whole line, starting BFR1). Nothing is added until you press Apply."] =
-    "点击这个框，按 Ctrl+V 粘贴另一个玩家发给你的内容（整行，从 BFR1 开始）。在你点击“应用”之前不会加入任何东西。"
+L["Click the box and press Ctrl+V. Paste every part, one after the other. You don't have to wait. Nothing is added until you press Apply."] =
+    "点击这个框，按 Ctrl+V。一个接一个地粘贴每一部分，不用等。按下应用之前，什么都不会加入。"
+L["Got part %d of %d."] = "已收到第 %d 部分，共 %d 部分。"
+L["Got all %d parts."] = "%d 个部分都已收到。"
+L["Part %d"] = "第 %d 部分"
+L["Reading part %d of %d..."] = "正在读取第 %d 部分，共 %d 部分..."
+L["Adding part %d of %d..."] = "正在加入第 %d 部分，共 %d 部分..."
+L["You pasted part %d twice. It only counts once."] = "你把第 %d 部分粘贴了两次。它只算一次。"
+L["Part %d isn't here yet. Paste it, or press Apply to add the %d parts you have."] =
+    "第 %d 部分还没到。粘贴它，或者按应用来加入你已有的 %d 个部分。"
+L["That part is from someone else's data, so it's left out. Paste one player's parts at a time."] =
+    "这一部分来自别人的数据，所以没有加入。一次只粘贴一个玩家的部分。"
+L["From data made %s, all %d parts."] = "数据生成于 %s，共 %d 部分。"
+L["Done. %d entry added to your own."] = "完成。已有 %d 条加入你自己的记录。"
+L["Done. %d entries added to your own."] = "完成。已有 %d 条加入你自己的记录。"
 L["TAKEN IN BEFORE"] = "之前收下的"
 L["Remove"] = "移除"
 L["Nothing yet."] = "还没有。"
@@ -113,12 +126,6 @@ L["Remove takes back exactly what that text added. Your own counts are never tou
 L["Apply"] = "应用"
 L["Clear"] = "清空"
 L["Close"] = "关闭"
-L["Reading..."] = "正在读取..."
-L["Adding..."] = "正在加入..."
-L["Done. %d entry added to your own. If there's another part, paste it next."] =
-    "完成。已加入 %d 条到你自己的数据。如果还有下一部分，接着粘贴。"
-L["Done. %d entries added to your own. If there's another part, paste it next."] =
-    "完成。已加入 %d 条到你自己的数据。如果还有下一部分，接着粘贴。"
 L["Removing..."] = "正在移除..."
 L["Still working on the last one. Try again in a moment."] = "上一个还在处理中。稍等一下再试。"
 L["Took back what that text added (%d entry)."] =

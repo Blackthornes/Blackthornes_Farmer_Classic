@@ -104,8 +104,22 @@ L["take another player's counts in: paste what they sent you"] = "übernimmt die
 
 -- UI/Import.lua
 L["Take data"] = "Daten übernehmen"
-L["Click the box and press Ctrl+V to paste what another player sent you (the whole line, starting BFR1). Nothing is added until you press Apply."] =
-    "Klicke in das Feld und drücke Strg+V, um einzufügen, was dir ein anderer Spieler geschickt hat (die ganze Zeile, ab BFR1). Nichts wird hinzugefügt, bis du auf Übernehmen drückst."
+L["Click the box and press Ctrl+V. Paste every part, one after the other. You don't have to wait. Nothing is added until you press Apply."] =
+    "Klick in das Feld und drück Strg+V. Füg jeden Teil ein, einen nach dem anderen. Du musst nicht warten. Nichts wird hinzugefügt, bevor du auf Übernehmen drückst."
+L["Got part %d of %d."] = "Teil %d von %d ist da."
+L["Got all %d parts."] = "Alle %d Teile sind da."
+L["Part %d"] = "Teil %d"
+L["Reading part %d of %d..."] = "Lese Teil %d von %d ..."
+L["Adding part %d of %d..."] = "Füge Teil %d von %d hinzu ..."
+L["You pasted part %d twice. It only counts once."] =
+    "Du hast Teil %d zweimal eingefügt. Er zählt nur einmal."
+L["Part %d isn't here yet. Paste it, or press Apply to add the %d parts you have."] =
+    "Teil %d fehlt noch. Füg ihn ein, oder drück auf Übernehmen, um die %d Teile zu nehmen, die du hast."
+L["That part is from someone else's data, so it's left out. Paste one player's parts at a time."] =
+    "Dieser Teil stammt aus den Daten von jemand anderem und bleibt draußen. Füg die Teile von nur einem Spieler auf einmal ein."
+L["From data made %s, all %d parts."] = "%s, alle %d Teile."
+L["Done. %d entry added to your own."] = "Fertig. %d Eintrag zu deinen eigenen hinzugefügt."
+L["Done. %d entries added to your own."] = "Fertig. %d Einträge zu deinen eigenen hinzugefügt."
 L["TAKEN IN BEFORE"] = "FRÜHER ÜBERNOMMEN"
 L["Remove"] = "Entfernen"
 L["Nothing yet."] = "Noch nichts."
@@ -114,12 +128,6 @@ L["Remove takes back exactly what that text added. Your own counts are never tou
 L["Apply"] = "Übernehmen"
 L["Clear"] = "Leeren"
 L["Close"] = "Schließen"
-L["Reading..."] = "Wird gelesen..."
-L["Adding..."] = "Wird hinzugefügt..."
-L["Done. %d entry added to your own. If there's another part, paste it next."] =
-    "Fertig. %d Eintrag zu deinen eigenen hinzugefügt. Wenn es noch einen Teil gibt, füg ihn als Nächstes ein."
-L["Done. %d entries added to your own. If there's another part, paste it next."] =
-    "Fertig. %d Einträge zu deinen eigenen hinzugefügt. Wenn es noch einen Teil gibt, füg ihn als Nächstes ein."
 L["Removing..."] = "Wird entfernt..."
 L["Still working on the last one. Try again in a moment."] = "Der letzte ist noch in Arbeit. Versuch es gleich noch mal."
 L["Took back what that text added (%d entry)."] =

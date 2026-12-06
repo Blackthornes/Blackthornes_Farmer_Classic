@@ -105,8 +105,21 @@ L["take another player's counts in: paste what they sent you"] = "recibe los con
 
 -- UI/Import.lua
 L["Take data"] = "Recibir datos"
-L["Click the box and press Ctrl+V to paste what another player sent you (the whole line, starting BFR1). Nothing is added until you press Apply."] =
-    "Haz clic en el cuadro y pulsa Ctrl+V para pegar lo que te envió otro jugador (la línea entera, que empieza por BFR1). No se añade nada hasta que pulses Aplicar."
+L["Click the box and press Ctrl+V. Paste every part, one after the other. You don't have to wait. Nothing is added until you press Apply."] =
+    "Haz clic en la casilla y pulsa Ctrl+V. Pega cada parte, una tras otra. No tienes que esperar. No se añade nada hasta que pulses Aplicar."
+L["Got part %d of %d."] = "Tienes la parte %d de %d."
+L["Got all %d parts."] = "Tienes las %d partes."
+L["Part %d"] = "Parte %d"
+L["Reading part %d of %d..."] = "Leyendo la parte %d de %d..."
+L["Adding part %d of %d..."] = "Añadiendo la parte %d de %d..."
+L["You pasted part %d twice. It only counts once."] = "Pegaste la parte %d dos veces. Solo cuenta una vez."
+L["Part %d isn't here yet. Paste it, or press Apply to add the %d parts you have."] =
+    "Falta la parte %d. Pégala, o pulsa Aplicar para añadir las %d partes que tienes."
+L["That part is from someone else's data, so it's left out. Paste one player's parts at a time."] =
+    "Esa parte es de los datos de otra persona, así que se queda fuera. Pega las partes de un solo jugador a la vez."
+L["From data made %s, all %d parts."] = "Datos del %s, las %d partes."
+L["Done. %d entry added to your own."] = "Listo. %d entrada añadida a las tuyas."
+L["Done. %d entries added to your own."] = "Listo. %d entradas añadidas a las tuyas."
 L["TAKEN IN BEFORE"] = "RECIBIDO ANTES"
 L["Remove"] = "Quitar"
 L["Nothing yet."] = "Nada aún."
@@ -115,12 +128,6 @@ L["Remove takes back exactly what that text added. Your own counts are never tou
 L["Apply"] = "Aplicar"
 L["Clear"] = "Vaciar"
 L["Close"] = "Cerrar"
-L["Reading..."] = "Leyendo..."
-L["Adding..."] = "Añadiendo..."
-L["Done. %d entry added to your own. If there's another part, paste it next."] =
-    "Listo. %d entrada añadida a las tuyas. Si hay otra parte, pégala ahora."
-L["Done. %d entries added to your own. If there's another part, paste it next."] =
-    "Listo. %d entradas añadidas a las tuyas. Si hay otra parte, pégala ahora."
 L["Removing..."] = "Quitando..."
 L["Still working on the last one. Try again in a moment."] = "Aún estoy con el último. Inténtalo de nuevo en un momento."
 L["Took back what that text added (%d entry)."] =

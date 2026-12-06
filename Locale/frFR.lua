@@ -104,8 +104,22 @@ L["take another player's counts in: paste what they sent you"] = "reprend les co
 
 -- UI/Import.lua
 L["Take data"] = "Reprendre des données"
-L["Click the box and press Ctrl+V to paste what another player sent you (the whole line, starting BFR1). Nothing is added until you press Apply."] =
-    "Clique dans la case et appuie sur Ctrl+V pour coller ce qu'un autre joueur t'a envoyé (toute la ligne, qui commence par BFR1). Rien n'est ajouté avant que tu appuies sur Appliquer."
+L["Click the box and press Ctrl+V. Paste every part, one after the other. You don't have to wait. Nothing is added until you press Apply."] =
+    "Clique dans la case et appuie sur Ctrl+V. Colle chaque partie, l'une après l'autre. Pas besoin d'attendre. Rien n'est ajouté avant que tu appuies sur Appliquer."
+L["Got part %d of %d."] = "Partie %d sur %d reçue."
+L["Got all %d parts."] = "Les %d parties sont là."
+L["Part %d"] = "Partie %d"
+L["Reading part %d of %d..."] = "Lecture de la partie %d sur %d..."
+L["Adding part %d of %d..."] = "Ajout de la partie %d sur %d..."
+L["You pasted part %d twice. It only counts once."] =
+    "Tu as collé la partie %d deux fois. Elle ne compte qu'une fois."
+L["Part %d isn't here yet. Paste it, or press Apply to add the %d parts you have."] =
+    "La partie %d n'est pas encore là. Colle-la, ou appuie sur Appliquer pour ajouter les %d parties que tu as."
+L["That part is from someone else's data, so it's left out. Paste one player's parts at a time."] =
+    "Cette partie vient des données de quelqu'un d'autre, elle est donc laissée de côté. Colle les parties d'un seul joueur à la fois."
+L["From data made %s, all %d parts."] = "Données du %s, les %d parties."
+L["Done. %d entry added to your own."] = "Fini. %d entrée ajoutée aux tiennes."
+L["Done. %d entries added to your own."] = "Fini. %d entrées ajoutées aux tiennes."
 L["TAKEN IN BEFORE"] = "REPRIS AVANT"
 L["Remove"] = "Retirer"
 L["Nothing yet."] = "Rien pour l'instant."
@@ -114,12 +128,6 @@ L["Remove takes back exactly what that text added. Your own counts are never tou
 L["Apply"] = "Appliquer"
 L["Clear"] = "Vider"
 L["Close"] = "Fermer"
-L["Reading..."] = "Lecture..."
-L["Adding..."] = "Ajout..."
-L["Done. %d entry added to your own. If there's another part, paste it next."] =
-    "C'est fait. %d entrée ajoutée aux tiennes. S'il y a une autre partie, colle-la ensuite."
-L["Done. %d entries added to your own. If there's another part, paste it next."] =
-    "C'est fait. %d entrées ajoutées aux tiennes. S'il y a une autre partie, colle-la ensuite."
 L["Removing..."] = "Retrait..."
 L["Still working on the last one. Try again in a moment."] = "Le dernier est encore en cours. Réessaie dans un instant."
 L["Took back what that text added (%d entry)."] =

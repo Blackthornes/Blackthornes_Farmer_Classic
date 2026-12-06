@@ -106,8 +106,21 @@ L["take another player's counts in: paste what they sent you"] = "принима
 
 -- UI/Import.lua
 L["Take data"] = "Принять данные"
-L["Click the box and press Ctrl+V to paste what another player sent you (the whole line, starting BFR1). Nothing is added until you press Apply."] =
-    "Щёлкни по полю и нажми Ctrl+V, чтобы вставить то, что прислал другой игрок (всю строку, начиная с BFR1). Ничего не добавится, пока ты не нажмёшь Применить."
+L["Click the box and press Ctrl+V. Paste every part, one after the other. You don't have to wait. Nothing is added until you press Apply."] =
+    "Нажми на поле и нажми Ctrl+V. Вставляй каждую часть, одну за другой. Ждать не нужно. Ничего не добавится, пока ты не нажмёшь «Применить»."
+L["Got part %d of %d."] = "Часть %d из %d получена."
+L["Got all %d parts."] = "Все %d частей получены."
+L["Part %d"] = "Часть %d"
+L["Reading part %d of %d..."] = "Читаю часть %d из %d..."
+L["Adding part %d of %d..."] = "Добавляю часть %d из %d..."
+L["You pasted part %d twice. It only counts once."] = "Ты вставил часть %d дважды. Она считается один раз."
+L["Part %d isn't here yet. Paste it, or press Apply to add the %d parts you have."] =
+    "Части %d ещё нет. Вставь её или нажми «Применить», чтобы добавить %d части, что у тебя есть."
+L["That part is from someone else's data, so it's left out. Paste one player's parts at a time."] =
+    "Эта часть из данных другого игрока, поэтому она пропущена. Вставляй части только одного игрока за раз."
+L["From data made %s, all %d parts."] = "Данные от %s, все %d частей."
+L["Done. %d entry added to your own."] = "Готово. Добавлено записей к твоим: %d."
+L["Done. %d entries added to your own."] = "Готово. Добавлено записей к твоим: %d."
 L["TAKEN IN BEFORE"] = "ПРИНЯТО РАНЬШЕ"
 L["Remove"] = "Убрать"
 L["Nothing yet."] = "Пока ничего."
@@ -116,12 +129,6 @@ L["Remove takes back exactly what that text added. Your own counts are never tou
 L["Apply"] = "Применить"
 L["Clear"] = "Очистить"
 L["Close"] = "Закрыть"
-L["Reading..."] = "Читаю..."
-L["Adding..."] = "Добавляю..."
-L["Done. %d entry added to your own. If there's another part, paste it next."] =
-    "Готово. Добавлено записей: %d. Если есть ещё часть, вставь её следующей."
-L["Done. %d entries added to your own. If there's another part, paste it next."] =
-    "Готово. Добавлено записей: %d. Если есть ещё часть, вставь её следующей."
 L["Removing..."] = "Убираю..."
 L["Still working on the last one. Try again in a moment."] = "Ещё занят прошлым. Попробуй чуть позже."
 L["Took back what that text added (%d entry)."] =
