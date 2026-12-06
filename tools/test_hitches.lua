@@ -5,7 +5,9 @@
 -- mob spot out again in that frame, nor does a mob's 20th kill; the spots
 -- are laid out a few rows a frame and come out the same as in one go; a
 -- change that could name the wrong mobs (the hide list) still reaches the
--- board.
+-- board; a row added or taken out while playing (the guild's drops) is put
+-- in the index by name as it stands, and the index is what laying it all
+-- out again would give.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("hitches")
@@ -155,5 +157,96 @@ Frames()
 check("a hidden mob leaves the board", not Names(ZoneBoard:List(ZONE))["Hitch Wolf 3"]
     and Names(ZoneBoard:List(ZONE))["Hitch Wolf 5"])
 ns.DB:Unhide("source", "Hitch Wolf 3")
+
+--------------------------------------------------------------------------------
+-- 2. A row added or taken out while playing
+--------------------------------------------------------------------------------
+
+local DB = ns.DB
+
+--- The index as text: every name's rows in order, each with its item.
+local function Flat()
+    local names = {}
+    local byName = DB:ByName()
+    for name in pairs(byName) do names[#names + 1] = name end
+    table.sort(names)
+    local out = {}
+    for _, name in ipairs(names) do
+        local rows = {}
+        for _, source in ipairs(byName[name]) do
+            rows[#rows + 1] = ("%s/%s/%s/%s"):format(DB:ItemOf(source).name, source.zone,
+                tostring(source.location), tostring(source.provenance))
+        end
+        out[#out + 1] = name .. "=" .. table.concat(rows, ",")
+    end
+    return table.concat(out, ";")
+end
+local function LongWay()
+    DB.byName, DB.sourceItem = nil, nil
+    return Flat()
+end
+
+-- Three items in order, each with a row for the same mob.
+for index = 1, 3 do
+    DB:RegisterItem({ name = "Index Hide " .. index, id = 98300 + index, category = "misc",
+        sources = { { name = "Index Boar", zone = ZONE, location = "Glade " .. index, minLevel = 20, chance = 10 } } })
+end
+local index = DB:ByName()
+check("the boar has its three rows", #index["Index Boar"] == 3)
+local function Same(label)
+    check(label .. ": the index is not laid out again", DB:ByName() == index)
+    local patched = Flat()
+    check(label .. ": and is what laying it out again gives", patched == LongWay(), label)
+    index = DB:ByName()
+end
+
+local early = DB:AddSource("Index Hide 1", { name = "Index Boar", zone = OTHER, location = "Far Glade",
+    minLevel = 8, chance = 5, provenance = "guild" })
+check("a row is added to the first item", early ~= nil and #DB:ByName()["Index Boar"] == 4)
+check("it sits after its item's rows, before the next item's", DB:ByName()["Index Boar"][2] == early)
+check("and knows its item", DB:ItemOf(early).name == "Index Hide 1")
+check("the mob's spot follows it", ns.Rankings:Spot("Index Boar").minLevel == 8)
+Same("a row added")
+
+local item = DB:RegisterItem({ name = "Index Guild Tusk", id = 98310, category = "misc" })
+item.guildOnly = true
+local new = DB:AddSource(item, { name = "Index Boar", zone = ZONE, location = "Glade 9", minLevel = 20,
+    chance = 3, provenance = "guild" })
+check("a new item's row comes last", DB:ByName()["Index Boar"][5] == new)
+Same("an item added")
+
+-- A guild row stands in for the Classic row of the same spot.
+local classic = DB:ByName()["Index Boar"][3]
+local over = DB:AddSource("Index Hide 2", { name = "Index Boar", zone = ZONE, location = "Glade 2",
+    minLevel = 21, chance = 12, provenance = "guild" })
+check("a guild row takes the Classic row's place", over ~= nil and over.replaced == classic
+    and DB:ByName()["Index Boar"][3] == over and DB:ItemOf(over).name == "Index Hide 2")
+Same("a row stood in for")
+
+check("taken out, the Classic row is back in its place", DB:RemoveSource(DB:GetItem("Index Hide 2"), over)
+    and DB:ByName()["Index Boar"][3] == classic and DB:ItemOf(classic).name == "Index Hide 2")
+Same("a row put back")
+
+check("a row taken out leaves the list", DB:RemoveSource(item, new) and #DB:ByName()["Index Boar"] == 4)
+check("and its item goes", DB:RemoveItem(item) and DB:GetItem("Index Guild Tusk") == nil)
+Same("a row and its item taken out")
+
+DB:RemoveSource(DB:GetItem("Index Hide 1"), early)
+check("the mob's spot follows a row taken out", ns.Rankings:Spot("Index Boar").minLevel == 20)
+Same("the first row taken out")
+
+-- A mob's only row: the name comes and goes with it.
+local only = DB:AddSource("Index Hide 3", { name = "Index Lone Boar", zone = ZONE, minLevel = 5, chance = 1,
+    provenance = "guild" })
+check("a new name is in the index", DB:ByName()["Index Lone Boar"][1] == only)
+DB:RemoveSource(DB:GetItem("Index Hide 3"), only)
+check("and out of it with its last row", DB:ByName()["Index Lone Boar"] == nil)
+Same("a name added and taken out")
+
+-- What the index cannot follow is laid out again, and is still right.
+DB:AddSource("Index Hide 3", { kind = "skinning", name = "Index Boar", zone = OTHER, minLevel = 20, chance = 50,
+    provenance = "guild" })
+check("a first skinning row lays the index out again", DB:ByName() ~= index)
+check("and it is right", Flat() == LongWay())
 
 suite.done()

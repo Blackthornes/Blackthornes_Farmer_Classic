@@ -44,13 +44,16 @@ function Rankings:Spot(mobName)
     local byName = ns.DB:ByName()
     local kept = self.spots
     if not kept or kept.from ~= byName then
-        kept = { from = byName, spot = {} }
+        kept = { from = byName, spot = {}, at = {} }
         self.spots = kept
     end
+    -- A row added or taken out under this name (the guild's drops) works
+    -- only this mob out again.
+    local moved = ns.DB.rowsMoved and ns.DB:RowsMoved((ns.Tracker.SplitKey(mobName))) or 0
     local found = kept.spot[mobName]
-    if found == nil then
+    if found == nil or kept.at[mobName] ~= moved then
         found = self:SpotNow(mobName, byName) or false
-        kept.spot[mobName] = found
+        kept.spot[mobName], kept.at[mobName] = found, moved
     end
     return found or nil
 end

@@ -785,16 +785,21 @@ function Value:RatedRows(mobName)
     local byName = ns.DB:ByName()
     local kept = self.ratedRows
     if not kept or kept.from ~= byName then
-        kept = { from = byName, rows = {} }
+        kept = { from = byName, rows = {}, at = {} }
         self.ratedRows = kept
     end
-    local found = kept.rows[mobName]
-    if found then return found end
-
     -- One zone's line of a mob reads that zone's rows, when the database
     -- has any there.
     local name, zone = mobName, nil
-    if ns.Tracker and ns.Tracker.SplitKey then name, zone = ns.Tracker.SplitKey(mobName) end
+    local moved = 0
+    local found = kept.rows[mobName]
+    if not found or ns.DB.rowsMoved then
+        if ns.Tracker and ns.Tracker.SplitKey then name, zone = ns.Tracker.SplitKey(mobName) end
+        -- A row added or taken out under this name (the guild's drops)
+        -- works only this mob out again.
+        moved = ns.DB:RowsMoved(name)
+    end
+    if found and kept.at[mobName] == moved then return found end
     local rows = byName[name] or {}
     if zone then
         local here = {}
@@ -813,7 +818,7 @@ function Value:RatedRows(mobName)
             found[#found + 1] = { item, source }
         end
     end
-    kept.rows[mobName] = found
+    kept.rows[mobName], kept.at[mobName] = found, moved
     return found
 end
 
