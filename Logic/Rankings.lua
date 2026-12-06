@@ -39,12 +39,30 @@ end
 --- Where the database puts a mob and at what level: the lowest band first,
 --- as the search lists it. Nil when the database does not know the mob.
 function Rankings:Spot(mobName)
+    -- Kept for each layout of DB:ByName (a source added or the hide list
+    -- moved lays it out again): the board asks for every mob each draw.
+    local byName = ns.DB:ByName()
+    local kept = self.spots
+    if not kept or kept.from ~= byName then
+        kept = { from = byName, spot = {} }
+        self.spots = kept
+    end
+    local found = kept.spot[mobName]
+    if found == nil then
+        found = self:SpotNow(mobName, byName) or false
+        kept.spot[mobName] = found
+    end
+    return found or nil
+end
+
+--- Spot, worked out now.
+function Rankings:SpotNow(mobName, byName)
     -- One zone's line of a mob (Tracker's "One line a zone") looks in that
     -- zone first.
     local name, zone = ns.Tracker.SplitKey(mobName)
     local best, here
 
-    for _, source in ipairs(ns.DB:ByName()[name] or {}) do
+    for _, source in ipairs(byName[name] or {}) do
         -- Classic's generated rows are for the search (Data_ClassicDrops).
         if CREATURE_KINDS[ns.DB.KindOf(source)] and not source.searchOnly then
             if not best or (source.minLevel or 0) < (best.minLevel or 0) then
@@ -422,6 +440,18 @@ end
 -- Measured and estimates are ranked by worth per kill; pending by how close
 -- each is to MIN_KILLS.
 function Rankings:Build()
+    -- The board prices every rated mob in one go; one pass prices each item
+    -- once (Value:BeginPass), and is always ended, even on an error.
+    local Value = ns.Value
+    local mine = Value and Value.BeginPass and Value:BeginPass()
+    local ok, board = pcall(self.BuildNow, self)
+    if mine then Value:EndPass() end
+    if not ok then error(board, 0) end
+    return board
+end
+
+--- Build, worked out now.
+function Rankings:BuildNow()
     local names = {}
 
     -- A line for each zone of a name killed in more than one.
