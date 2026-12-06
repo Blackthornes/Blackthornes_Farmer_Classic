@@ -396,7 +396,12 @@ function RankUp:OnEnable()
         if started then return end
         started = true
         C_Timer.After(RankUp.START, function()
-            if not (RankUp.snapshot or RankUp.building) then RankUp:Build() end
+            -- The index by name first, over frames: the first mob valued
+            -- used to lay it all out in one frame.
+            local function Start()
+                if not (RankUp.snapshot or RankUp.building) then RankUp:Build() end
+            end
+            if ns.DB and ns.DB.ByNameSoon then ns.DB:ByNameSoon(Start) else Start() end
         end)
     end)
 

@@ -10,7 +10,10 @@
 -- out again would give; the look for a rank-up after kills builds no table
 -- of every mob, and the order it keeps is the one laying it all out again
 -- gives; the shipped world drop rows are summed once, not on every kill,
--- and again after a minute or while the client has yet to name an item.
+-- and again after a minute or while the client has yet to name an item;
+-- after login the index by name is laid out over frames before the first
+-- mob is valued, and the map of items by ID is not laid out again for a
+-- row added to an item.
 
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("hitches")
@@ -160,6 +163,16 @@ Frames()
 check("a hidden mob leaves the board", not Names(ZoneBoard:List(ZONE))["Hitch Wolf 3"]
     and Names(ZoneBoard:List(ZONE))["Hitch Wolf 5"])
 ns.DB:Unhide("source", "Hitch Wolf 3")
+
+-- The board opened before any spots were laid out (right after login).
+BoardUI:Hide()
+Frames()
+Grinding.cache, Grinding.cacheStamp, Grinding.cacheShape = nil, nil, nil
+ZoneBoard.list = nil
+check("the board opens with no spots kept", BoardUI:Show() == true)
+check("and lays none out in that frame", Grinding.cache == nil and #queue > 0)
+check("they come over frames", Frames() > 5 and Grinding.cache ~= nil)
+check("and the board lists the zone", Names(ZoneBoard:List(ZONE))["Hitch Wolf 5"])
 
 --------------------------------------------------------------------------------
 -- 2. A row added or taken out while playing
@@ -393,5 +406,72 @@ check("and the sum is kept", WorldDrops:Shipped() == sure)
 check("Forget sums it again", (WorldDrops.Forget() or true) and WorldDrops:Shipped() ~= sure)
 ns.DB.worldDrops = nil
 WorldDrops.Forget()
+
+--------------------------------------------------------------------------------
+-- 3 and 6. After login
+--------------------------------------------------------------------------------
+
+queue = {}
+DB.INDEX_SLICE = 40
+DB.byName, DB.sourceItem = nil, nil
+local told = 0
+DB:ByNameSoon(function() told = told + 1 end)
+check("asked for soon, the index is not laid out in that frame", DB.byName == nil and told == 0)
+Frame()
+check("nor in the next", DB.byName == nil and #queue > 0)
+frames = Frames()
+check("it is laid out over frames", frames > 5 and DB.byName ~= nil, frames)
+check("the one waiting is told once", told == 1, told)
+check("and it is the index laid out in one go", Flat() == LongWay())
+
+-- The data moves while it is laid out: it still ends right.
+DB.byName, DB.sourceItem = nil, nil
+told = 0
+DB:ByNameSoon(function() told = told + 1 end)
+Frame() Frame()
+local late = DB:AddSource("Index Hide 1", { name = "Index Late Boar", zone = ZONE, minLevel = 3, chance = 2,
+    provenance = "guild" })
+Frames()
+check("a row added while it was laid out is in it", told == 1 and DB:ByName()["Index Late Boar"]
+    and DB:ByName()["Index Late Boar"][1] == late)
+check("and the index is right", Flat() == LongWay())
+
+-- Asked for now while it is being laid out: answered now.
+DB.byName, DB.sourceItem = nil, nil
+told = 0
+DB:ByNameSoon(function() told = told + 1 end)
+Frame()
+local nowIndex = DB:ByName()
+check("asked for now, it is there now", nowIndex ~= nil and nowIndex["Index Boar"] ~= nil)
+Frames()
+check("the one waiting is still told, once", told == 1, told)
+check("and the index is the one given", DB:ByName() == nowIndex)
+check("an index that stands tells the one waiting at once", (DB:ByNameSoon(function() told = told + 1 end) or true)
+    and told == 2)
+DB:RemoveSource(DB:GetItem("Index Hide 1"), late)
+
+-- The rank order waits for the index after login.
+DB.byName, DB.sourceItem = nil, nil
+RankUp:Forget()
+RankUp:OnEnable()
+fire(ns.eventFrame, "PLAYER_ENTERING_WORLD", true, false)
+Frame()
+check("after login the first frame lays out no index", DB.byName == nil and not RankUp.building)
+Frames()
+check("the order is started once the index stands", DB.byName ~= nil and (RankUp.building or RankUp.snapshot))
+
+-- Items by ID: a row added to an item moves nothing there.
+local byID = DB:ByID()
+local extra = DB:AddSource("Index Hide 2", { name = "Index Boar", zone = OTHER, location = "ID Glade",
+    minLevel = 20, chance = 1, provenance = "guild" })
+check("a row added lays the items by ID out no more", DB:ByID() == byID)
+DB:RemoveSource(DB:GetItem("Index Hide 2"), extra)
+check("nor does one taken out", DB:ByID() == byID)
+local fresh = DB:RegisterItem({ name = "Index ID Thing", id = 98399, category = "misc" })
+check("a new item is found by its ID", DB:ByID()[98399] == fresh)
+check("an item given its ID later is found", (DB:RegisterItem({ name = "Index No ID", category = "misc" }) or true)
+    and DB:ByID()[98398] == nil
+    and DB:RegisterItem({ name = "Index No ID", id = 98398 }) and DB:ByID()[98398] == DB:GetItem("Index No ID"))
+check("an item taken out is gone from it", DB:RemoveItem(fresh) and DB:ByID()[98399] == nil)
 
 suite.done()

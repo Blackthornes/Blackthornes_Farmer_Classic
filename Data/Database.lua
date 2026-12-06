@@ -192,6 +192,7 @@ function DB:RegisterItem(def)
         }
         self.items[key] = item
         self.order[#self.order + 1] = key
+        self.idChanges = (self.idChanges or 0) + 1
         if fresh then
             -- Registered last: its rows follow every other item's.
             self.byRankNext = self.byRankNext + 1
@@ -204,6 +205,7 @@ function DB:RegisterItem(def)
         if fresh and not (item.id == nil and def.id ~= nil and self:HidesAny("item")) then
             IndexKeep(self)
         end
+        if item.id == nil and def.id ~= nil then self.idChanges = (self.idChanges or 0) + 1 end
         item.id       = item.id or def.id
         item.category = def.category or item.category
         item.note     = item.note or def.note
@@ -419,6 +421,7 @@ function DB:RemoveItem(item)
         end
     end
     self.changes = (self.changes or 0) + 1
+    self.idChanges = (self.idChanges or 0) + 1
     if fresh then
         self.byRank[item] = nil
         IndexKeep(self)
@@ -470,13 +473,16 @@ DB.clientMisses = {}
 
 --- Every item with an ID, by ID. Built again only after the data changed.
 function DB:ByID()
-    if self.byID and self.byIDAt == self.changes then return self.byID end
+    -- Laid out again only when an item was added, taken out or given its
+    -- ID (`idChanges`): a row added to an item moves nothing here, and the
+    -- guild's rows going in asked for this a hundred times over.
+    if self.byID and self.byIDAt == (self.idChanges or 0) then return self.byID end
     local byID = {}
     for _, key in ipairs(self.order) do
         local item = self.items[key]
         if item.id and not byID[item.id] then byID[item.id] = item end
     end
-    self.byID, self.byIDAt = byID, self.changes
+    self.byID, self.byIDAt = byID, self.idChanges or 0
     return byID
 end
 
@@ -666,22 +672,20 @@ end
 --- list moves, so valuing a mob no longer walks the whole database. The lists
 --- hold the source rows themselves, not a small table for each pair, and the
 --- map back to items is only laid out again when a source is added.
-function DB:ByName()
+local function LayOut(self, tick)
     local changes = self.changes or 0
     local stamp = changes .. ":" .. self.hiddenVersion
-    if self.byName and self.byNameAt == stamp then return self.byName end
-
     local mapNew = self.sourceItemAt ~= changes or not self.sourceItem
     local sourceItem = mapNew and {} or self.sourceItem
     local byName = {}
     -- Each item's place in the order, so a row added later is put where
     -- laying it all out would put it (IndexAdd).
     local byRank = {}
-    self.builtByName = (self.builtByName or 0) + 1
     for rank, key in ipairs(self.order) do
         local item = self.items[key]
         byRank[item] = rank
         for _, source in ipairs(item.sources or {}) do
+            if tick then tick() end
             if mapNew then sourceItem[source] = item end
             local name = source.name
             if type(name) == "string" and not self:HidesSource(source, item) then
@@ -694,12 +698,102 @@ function DB:ByName()
             end
         end
     end
+    return { changes = changes, stamp = stamp, mapNew = mapNew, sourceItem = sourceItem,
+        byName = byName, byRank = byRank, count = #self.order }
+end
 
-    if mapNew then self.sourceItem, self.sourceItemAt = sourceItem, changes end
-    self.byRank, self.byRankNext = byRank, #self.order
+--- Take a layout as the index, when the data still is what it was laid
+--- out from.
+local function Keep(self, laid)
+    if laid.changes ~= (self.changes or 0) or laid.stamp ~= laid.changes .. ":" .. self.hiddenVersion then
+        return false
+    end
+    self.builtByName = (self.builtByName or 0) + 1
+    if laid.mapNew then self.sourceItem, self.sourceItemAt = laid.sourceItem, laid.changes end
+    self.byRank, self.byRankNext = laid.byRank, laid.count
     self.rowsMoved = nil
-    self.byName, self.byNameAt = byName, stamp
-    return byName
+    self.byName, self.byNameAt = laid.byName, laid.stamp
+    return true
+end
+
+function DB:ByName()
+    local changes = self.changes or 0
+    local stamp = changes .. ":" .. self.hiddenVersion
+    if self.byName and self.byNameAt == stamp then return self.byName end
+    -- Asked for now: one being laid out over frames (ByNameSoon) is dropped.
+    self.indexJob = nil
+    Keep(self, LayOut(self))
+    return self.byName
+end
+
+-- How many rows ByNameSoon reads a frame, and how often it starts over
+-- when the data moved under it before it lays the index out in one go.
+DB.INDEX_SLICE = 1500
+DB.INDEX_TRIES = 3
+
+--- Lay the index out over frames, INDEX_SLICE rows each, and call `done`
+--- when it stands (at once when it already does). For the first reader
+--- after login, which can wait a second: laid out in one go it took a
+--- whole frame and more on a big save (2026-12-01). A reader that cannot
+--- wait calls ByName and gets it now.
+function DB:ByNameSoon(done)
+    local function Done()
+        if type(done) == "function" then
+            local ok, err = pcall(done)
+            if not ok then ns.Debug("index laid out:", tostring(err)) end
+        end
+    end
+    local changes = self.changes or 0
+    if (self.byName and self.byNameAt == changes .. ":" .. self.hiddenVersion)
+        or type(C_Timer) ~= "table" or type(C_Timer.After) ~= "function" or type(coroutine) ~= "table" then
+        self:ByName()
+        return Done()
+    end
+
+    local job = { tries = 0 }
+    self.indexJob = job
+    local function Start()
+        job.tries = job.tries + 1
+        local left = DB.INDEX_SLICE
+        job.work = coroutine.create(function()
+            return LayOut(DB, function()
+                left = left - 1
+                if left <= 0 then
+                    left = DB.INDEX_SLICE
+                    coroutine.yield()
+                end
+            end)
+        end)
+    end
+    local function Step()
+        -- Someone asked for it now, or again: this one is dropped. The
+        -- waiter is still told, since the index stands either way.
+        if DB.indexJob ~= job then
+            DB:ByName()
+            return Done()
+        end
+        local ok, laid = coroutine.resume(job.work)
+        if ok and coroutine.status(job.work) ~= "dead" then
+            C_Timer.After(0, Step)
+            return
+        end
+        if ok and Keep(DB, laid) then
+            DB.indexJob = nil
+            return Done()
+        end
+        -- The data moved while it was laid out (the guild's rows going in
+        -- after login): start over, a few times, then in one go.
+        if ok and job.tries < DB.INDEX_TRIES then
+            Start()
+            C_Timer.After(0, Step)
+            return
+        end
+        DB.indexJob = nil
+        DB:ByName()
+        Done()
+    end
+    Start()
+    C_Timer.After(0, Step)
 end
 
 --- How many times the rows under `name` moved since ByName was laid out

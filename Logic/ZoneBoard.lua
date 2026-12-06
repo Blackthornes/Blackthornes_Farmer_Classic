@@ -395,7 +395,11 @@ function ZoneBoard:Build(zone, stamp)
     -- waits for them.
     local mobs = grind and grind.Kept and grind:Kept()
     if grind and not mobs then
-        mobs = grind.MobsSoon and grind:MobsSoon(ZoneBoard.OnMobs) or grind:Mobs()
+        if grind.MobsSoon then
+            mobs = grind:MobsSoon(ZoneBoard.OnMobs)
+        else
+            mobs = grind:Mobs()
+        end
         if not mobs then
             self.building = nil
             return
