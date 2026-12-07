@@ -1197,13 +1197,18 @@ end
 function RankingsUI:OnRowClick(data, button)
     if not data.entry then return end
 
-    -- Right-click offers to hide the mob (HideMenu).
+    -- Right-click: Open Loot Table, Take Me There, then hide the mob (HideMenu).
     if button == "RightButton" then
         -- What a click does comes first (2026-10-29).
-        ns.HideMenu:Open({
+        local menu = {
             { kind = "action", text = L["Open Loot Table"],
-                run = function() RankingsUI:OnRowClick(data, "LeftButton") end },
-            { kind = "source", name = ns.Tracker.NameOf(data.entry.mob) } })
+                run = function() RankingsUI:OnRowClick(data, "LeftButton") end } }
+        if ns.Rankings:Camp(data.entry) then
+            menu[#menu + 1] = { kind = "action", text = L["Take Me There"],
+                run = function() ns.Rankings:TakeMeThere(data.entry) end }
+        end
+        menu[#menu + 1] = { kind = "source", name = ns.Tracker.NameOf(data.entry.mob) }
+        ns.HideMenu:Open(menu)
         return
     end
 

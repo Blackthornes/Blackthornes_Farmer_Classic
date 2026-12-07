@@ -81,6 +81,39 @@ function Rankings:SpotNow(mobName, byName)
     return here or best
 end
 
+--- The arrow's camp for a board row: the mob's spot in the database (the
+--- Where column's place), else the zone you farmed it in most. Nil when
+--- neither is known.
+function Rankings:Camp(entry)
+    if type(entry) ~= "table" or type(entry.mob) ~= "string" then return nil end
+    local name = ns.Tracker.SplitKey(entry.mob)
+    local spot = entry.spot or self:Spot(entry.mob)
+    local mob
+    if spot and type(spot.zone) == "string" then
+        mob = { name = name, zone = spot.zone, location = spot.location, coords = spot.coords,
+            minLevel = entry.minLevel or spot.minLevel, maxLevel = entry.maxLevel or spot.maxLevel,
+            forever = spot.forever }
+    else
+        local summary = ns.Tracker:Summary(entry.mob)
+        local place = summary and summary.places and summary.places[1]
+        local zone = place and type(place.name) == "string" and (place.name:match(".*, (.+)$") or place.name)
+        if not zone then return nil end
+        mob = { name = name, zone = ns.Spots.English(zone),
+            minLevel = entry.minLevel, maxLevel = entry.maxLevel }
+    end
+    return { zone = mob.zone, location = mob.location, label = mob.location or ns.Spots.Show(mob.zone),
+        mobs = { mob } }
+end
+
+--- Take Me There on a board row: the arrow (ours, TomTom or Polestar, as
+--- "Arrow:" picks) points at the mob's spot.
+function Rankings:TakeMeThere(entry)
+    local camp = self:Camp(entry)
+    if not (camp and ns.Arrow and ns.Arrow.Grind) then return false end
+    local ok, done = pcall(ns.Arrow.Grind, ns.Arrow, camp)
+    return ok and done or false
+end
+
 --- The levels you met a mob at, from your own loot records: { min, max } by
 --- mob name. Laid out once and kept until a corpse is recorded
 --- (Harvest.changes) or LEVELS_KEEP seconds pass, since the board asks for
