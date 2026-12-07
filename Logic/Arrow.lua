@@ -105,6 +105,14 @@ local function ClearMarker(arrow)
     end
 end
 
+--- The arrow left a Zone Board hunt: the player put it away, or it follows
+--- something else now. The hunt ends, so its mob's 20th kill never turns the
+--- arrow on again or takes it back.
+local function EndHunt()
+    local board = ns.ZoneBoard
+    if board and board.hunt and board.StopHunt then pcall(board.StopHunt, board) end
+end
+
 --- `arrived` (off only): it put itself away on arrival, so a new goal may
 --- turn it on again; the player putting it away stops that.
 function Arrow:SetOn(on, arrived)
@@ -121,6 +129,8 @@ function Arrow:SetOn(on, arrived)
             if okOwner and owner then ns.db.arrowFollow[owner] = nil end
         end
         ClearMarker(self)
+        -- Put away by the player, not on arrival: a Zone Board hunt ends too.
+        if not arrived then EndHunt() end
     end
     -- Turned on, it goes over any other Blackthornes arrow (UI/Arrow.lua).
     if on and ns.ArrowUI and ns.ArrowUI.Claim then ns.ArrowUI:Claim() end
@@ -178,6 +188,7 @@ function Arrow:Follow(item)
 
     self:FollowStore()[ns.Goals:Owner() or "?"] = goal.item
     self.grind = nil
+    EndHunt()
     if ns.ArrowUI and ns.ArrowUI.Claim then ns.ArrowUI:Claim() end
     self.pinned = nil
     self.pinnedZone = nil
@@ -245,6 +256,8 @@ function Arrow:Grind(camp)
     self.grind = camp
     self.pinned, self.choice, self.index = nil, nil, 1
     self.pinnedZone = nil
+    -- A camp that is not the Zone Board's own takes the arrow from its hunt.
+    if not camp.zoneBoard then EndHunt() end
     if ns.ArrowUI and ns.ArrowUI.Claim then ns.ArrowUI:Claim() end
     if not Arrow.IsOn() then
         self:SetOn(true)
@@ -268,7 +281,11 @@ function Arrow:Following()
     local camp = self.grind
     if camp then
         local zone = ns.Spots.Show(camp.zone)
-        return { item = ("%s, %s"):format(zone, camp.label or zone), grind = camp }
+        local label = camp.label
+        -- A camp with no place of its own inside the zone is labelled with
+        -- the zone: named once, never "Westfall, Westfall".
+        if label == nil or label == zone or label == camp.zone then return { item = zone, grind = camp } end
+        return { item = ("%s, %s"):format(zone, label), grind = camp }
     end
     return self:Goal()
 end
