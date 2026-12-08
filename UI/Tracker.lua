@@ -670,11 +670,15 @@ function TrackerUI:Build()
     -- The house glow round its edge, as the windows have.
     Theme.Halo(frame, 8, HALO_REST)
 
+    -- Locked (UI/PanelSnap.lua, Lock Panels), a drag does nothing; the rows
+    -- and the total line pass their drags here, so this one check holds them.
     frame:SetScript("OnDragStart", function(self)
+        if ns.PanelLock and ns.PanelLock.IsLocked("tracker") then return end
         TrackerUI.dragging = true
         self:StartMoving()
     end)
     frame:SetScript("OnDragStop", function(self)
+        if not TrackerUI.dragging and ns.PanelLock and ns.PanelLock.IsLocked("tracker") then return end
         self:StopMovingOrSizing()
         TrackerUI.dragging = false
         TrackerUI:AnchorTop()
@@ -719,6 +723,11 @@ function TrackerUI:Build()
     close:ClearAllPoints()
     close:SetPoint("RIGHT", header, "TOPRIGHT", -6, -TITLE_LINE / 2)
     self.gems = gems
+    -- The lock gem left of the fold gem (Lock Panels, 2026-12-08).
+    if ns.PanelLock then
+        gems.lock = ns.PanelLock:Gem(header, "tracker", gems.fold:GetWidth())
+        gems.lock:SetPoint("RIGHT", gems.fold, "LEFT", -4, 0)
+    end
 
     -- The session's gathered value on the title bar's second line
     -- (2026-09-27). Built like a line row so the count-up, glow and "+38s" in
@@ -758,8 +767,8 @@ function TrackerUI:Build()
     self.titleRow = total
     self.header = header
     self.closeButton = close
-    -- The Open button (UI/OpenButton.lua) sits left of the fold gem.
-    self.openAnchor = gems.fold
+    -- The Open button (UI/OpenButton.lua) sits left of the lock gem.
+    self.openAnchor = gems.lock or gems.fold
     self.lines = {}
     self.cards = {}
     self.scroll = self.scroll or 0

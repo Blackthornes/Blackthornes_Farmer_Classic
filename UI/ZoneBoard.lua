@@ -253,7 +253,10 @@ function ZoneBoardUI:Build()
     else
         Theme.Border(frame, "borderLit")
     end
-    frame:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    frame:SetScript("OnDragStart", function(self)
+        if ns.PanelLock and ns.PanelLock.IsLocked("zoneboard") then return end
+        self:StartMoving()
+    end)
     frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
     Widgets.ApplySize(frame, ns.db and ns.db.zoneBoardScale)
     frame.sizeGrip = Widgets.CreateSizeGrip(frame, {
@@ -269,6 +272,13 @@ function ZoneBoardUI:Build()
                 local target = board:Hunting() and board:Target() or nil
                 return ZoneBoardUI.FoldTitle(board.Here(), target)
             end })
+    end
+    -- The lock gem left of the fold gem (Lock Panels, 2026-12-08).
+    local beside = self.foldGem or (self.trim and rawget(self.trim, "closeButton"))
+    if ns.PanelLock and beside then
+        local size = tonumber(self.foldGem and self.foldGem:GetWidth()) or 22
+        self.lockGem = ns.PanelLock:Gem(beside:GetParent() or frame, "zoneboard", size)
+        self.lockGem:SetPoint("RIGHT", beside, "LEFT", -2, 0)
     end
 
     local pad = self.PAD
