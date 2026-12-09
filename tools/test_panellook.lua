@@ -437,7 +437,7 @@ local realPrint = ns.Print
 ns.Print = function(text) printed = text end
 gem:GetScript("OnClick")(gem)
 suite.check("the gem hides the panel", ns.db.trackerHidden == true)
-suite.check("and says how to bring it back", printed and printed:find("/farm tracker", 1, true) ~= nil, printed)
+suite.check("and says how to bring it back", printed and printed:find("Middle-click the minimap button", 1, true) ~= nil, printed)
 ns.db.trackerHidden = nil
 
 -- The gold gem left of the red one folds Kills & Loot to its title bar.

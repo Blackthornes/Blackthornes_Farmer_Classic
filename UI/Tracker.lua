@@ -712,7 +712,7 @@ function TrackerUI:Build()
             -- An open Settings page shows the panel's switch: keep it in step,
             -- as /farm tracker off does.
             if ns.SettingsUI and ns.SettingsUI.Refresh then ns.SettingsUI:Refresh() end
-            ns.Print(L["kill and loot panel hidden. /farm tracker brings it back."])
+            ns.Print(L["Kills & Loot is closed. Middle-click the minimap button to bring it back."])
         end,
     })
     local close = gems.close

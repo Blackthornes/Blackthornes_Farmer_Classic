@@ -324,7 +324,7 @@ L["the kill and loot panel is at %s. /farm tracker size small, normal, large or 
 L["kill and loot panel size: %s."] = "击杀和战利品面板大小：%s。"
 L["in a group, the panel moves aside from the party and raid frames."] = "在队伍里时，面板会避开小队和团队框体。"
 L["the panel stays put in a group. /farm tracker group on to move it aside."] = "在队伍里时，面板留在原地。/farm tracker group on 会把它挪开。"
-L["kill and loot panel hidden. /farm tracker brings it back."] = "击杀和战利品面板已隐藏。/farm tracker 会把它找回来。"
+L["Kills & Loot is closed. Middle-click the minimap button to bring it back."] = "击杀与战利品已关闭。用鼠标中键点击小地图按钮即可找回。"
 L["kill and loot panel shown. /farm tracker hides it."] = "击杀和战利品面板已显示。/farm tracker 会隐藏它。"
 L["report each kill's tally in chat (on/off)"] = "在聊天框里报告每次击杀的计数（on/off）"
 L["reporting each kill in chat. Only you can see it. /farm report off to stop."] = "每次击杀都会在聊天框里报告。只有你能看到。/farm report off 关闭。"

@@ -327,7 +327,7 @@ L["the kill and loot panel is at %s. /farm tracker size small, normal, large or 
 L["kill and loot panel size: %s."] = "размер панели убийств и добычи: %s."
 L["in a group, the panel moves aside from the party and raid frames."] = "в группе панель отходит от рамок группы и рейда."
 L["the panel stays put in a group. /farm tracker group on to move it aside."] = "в группе панель остаётся на месте. /farm tracker group on отодвинет её."
-L["kill and loot panel hidden. /farm tracker brings it back."] = "панель убийств и добычи скрыта. /farm tracker вернёт её."
+L["Kills & Loot is closed. Middle-click the minimap button to bring it back."] = "Окно «Убийства и добыча» закрыто. Щёлкни средней кнопкой мыши по кнопке у миникарты, чтобы вернуть его."
 L["kill and loot panel shown. /farm tracker hides it."] = "панель убийств и добычи показана. /farm tracker спрячет её."
 L["report each kill's tally in chat (on/off)"] = "пишет счёт каждого убийства в чат (on/off)"
 L["reporting each kill in chat. Only you can see it. /farm report off to stop."] = "каждое убийство пишется в чат. Видишь это только ты. /farm report off, чтобы выключить."

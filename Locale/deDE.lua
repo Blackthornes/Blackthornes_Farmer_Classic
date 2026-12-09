@@ -326,7 +326,7 @@ L["the kill and loot panel is at %s. /farm tracker size small, normal, large or 
 L["kill and loot panel size: %s."] = "Größe des Kill- und Beutefensters: %s."
 L["in a group, the panel moves aside from the party and raid frames."] = "in einer Gruppe rückt das Fenster von den Gruppen- und Schlachtzugsfenstern weg."
 L["the panel stays put in a group. /farm tracker group on to move it aside."] = "das Fenster bleibt in einer Gruppe, wo es ist. /farm tracker group on rückt es zur Seite."
-L["kill and loot panel hidden. /farm tracker brings it back."] = "Kill- und Beutefenster ausgeblendet. /farm tracker holt es zurück."
+L["Kills & Loot is closed. Middle-click the minimap button to bring it back."] = "Kills & Beute ist zu. Klicke mit der mittleren Maustaste auf den Minimap-Knopf, um es zurückzuholen."
 L["kill and loot panel shown. /farm tracker hides it."] = "Kill- und Beutefenster angezeigt. /farm tracker blendet es aus."
 L["report each kill's tally in chat (on/off)"] = "meldet den Zähler jedes Kills im Chat (on/off)"
 L["reporting each kill in chat. Only you can see it. /farm report off to stop."] = "jeder Kill wird im Chat gemeldet. Nur du siehst es. /farm report off beendet es."

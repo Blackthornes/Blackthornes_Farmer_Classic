@@ -2259,7 +2259,7 @@ ns.RegisterCommand("tracker", L["show or hide the kill and loot panel (clear emp
     if ns.TrackerUI then ns.TrackerUI:Refresh() end
 
     if ns.db.trackerHidden then
-        ns.Print(L["kill and loot panel hidden. /farm tracker brings it back."])
+        ns.Print(L["Kills & Loot is closed. Middle-click the minimap button to bring it back."])
     else
         ns.Print(L["kill and loot panel shown. /farm tracker hides it."])
     end

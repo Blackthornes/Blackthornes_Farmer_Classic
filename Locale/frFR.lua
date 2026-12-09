@@ -326,7 +326,7 @@ L["the kill and loot panel is at %s. /farm tracker size small, normal, large or 
 L["kill and loot panel size: %s."] = "taille du panneau des victimes et du butin : %s."
 L["in a group, the panel moves aside from the party and raid frames."] = "en groupe, le panneau se pousse à côté des cadres de groupe et de raid."
 L["the panel stays put in a group. /farm tracker group on to move it aside."] = "le panneau reste en place en groupe. /farm tracker group on pour le pousser sur le côté."
-L["kill and loot panel hidden. /farm tracker brings it back."] = "panneau des victimes et du butin caché. /farm tracker le remet."
+L["Kills & Loot is closed. Middle-click the minimap button to bring it back."] = "Victimes et butin est fermé. Fais un clic du milieu sur le bouton de la minicarte pour le faire revenir."
 L["kill and loot panel shown. /farm tracker hides it."] = "panneau des victimes et du butin affiché. /farm tracker le cache."
 L["report each kill's tally in chat (on/off)"] = "annonce le compte de chaque victime dans la discussion (on/off)"
 L["reporting each kill in chat. Only you can see it. /farm report off to stop."] = "chaque victime est annoncée dans la discussion. Toi seul la vois. /farm report off pour arrêter."
