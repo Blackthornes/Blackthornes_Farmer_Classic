@@ -54,6 +54,13 @@ Theme.colors = {
     -- column headings were hard to read on the window's near-black.
     muted     = { 0.545, 0.569, 0.608 },   -- #8B919B
     dim       = { 0.420, 0.440, 0.482 },   -- #6B707B
+
+    -- The game's own skill colors, for the Lockpicking a box needs against
+    -- yours (UI/LockboxView.lua): a skill-up for sure, likely, rare, none.
+    skillOrange = { 1.000, 0.502, 0.251 },   -- #FF8040
+    skillYellow = { 1.000, 1.000, 0.000 },   -- #FFFF00
+    skillGreen  = { 0.251, 0.749, 0.251 },   -- #40BF40
+    skillGrey   = { 0.502, 0.502, 0.502 },   -- #808080
 }
 
 local FONT do

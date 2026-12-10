@@ -458,8 +458,11 @@ function Containers:OnLoot()
     local items, quantities = ns.Tracker:LootedItems(true)
     local mapID, x, y = ns.Harvest:PlayerMapPosition()
 
-    return ns.Gathering:Record(zone, location, name, "container", items, quantities,
+    local entry = ns.Gathering:Record(zone, location, name, "container", items, quantities,
         mapID and { x * 100, y * 100 } or nil)
+    -- A chest that needs Lockpicking gets a pin (Logic/Lockboxes.lua).
+    if ns.Lockboxes then pcall(ns.Lockboxes.ChestOpened, ns.Lockboxes, name, mapID, x, y) end
+    return entry
 end
 
 function Containers:OnLootClosed()

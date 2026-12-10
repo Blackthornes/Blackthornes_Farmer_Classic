@@ -488,7 +488,8 @@ end
 --- Is the open loot window a pocket you picked? True after your own Pick
 --- Pocket, or when the mob it names is still alive (a client whose cast
 --- was not heard). A window from an item in the bags never is. Second: the
---- mob's name, when the client gives it.
+--- mob's name, when the client gives it. Third: its mob ID, when the
+--- client lets it be read (Logic/Lockboxes.lua keeps pockets by it).
 -- It is no kill, but the coin and items are yours, so the session's loot
 -- and gold take them (2026-10-18: a rogue's pocket coin went uncounted).
 function Harvest:PocketLoot()
@@ -517,7 +518,7 @@ function Harvest:PocketLoot()
             local ok, guid = pcall(UnitGUID, unit)
             if ok and Readable(guid) == living then
                 local name = NameOf(unit)
-                if name then return true, self:KeptName(Harvest.NpcID(living), name) end
+                if name then return true, self:KeptName(Harvest.NpcID(living), name), Harvest.NpcID(living) end
             end
         end
     end
@@ -526,7 +527,7 @@ function Harvest:PocketLoot()
         local ok, value = pcall(UnitGUID, "target")
         guid = ok and Readable(value) or nil
     end
-    return true, self:KeptName(Harvest.NpcID(guid), name)
+    return true, self:KeptName(Harvest.NpcID(guid), name), Harvest.NpcID(living or guid)
 end
 
 --- The mob ID in a creature's guid ("Creature-0-4621-389-76516-11320-..."

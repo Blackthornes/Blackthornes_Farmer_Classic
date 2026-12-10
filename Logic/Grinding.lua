@@ -66,11 +66,19 @@ Grinding.GIVES = {
     { key = "ore", label = L["Ore"] },
     { key = "herbs", label = L["Herbs"] },
     { key = "fish", label = L["Fish"] },
+    -- Lockboxes (Logic/Lockboxes.lua, UI/LockboxView.lua), only for a
+    -- character that knows Lockpicking.
+    { key = "lockbox", label = L["Lockboxes"] },
 }
 
 --- Does the Grind tab list nodes, not mobs, for `gives`?
 function Grinding.IsNodeView(gives)
     return gives == "ore" or gives == "herbs"
+end
+
+--- Does it list the mobs and chests that give lockboxes?
+function Grinding.IsLockboxView(gives)
+    return gives == "lockbox"
 end
 
 --- Does it list the spots you fished?
@@ -309,6 +317,8 @@ function Grinding:Gives()
     -- Skinning left out (DB:ShowsSkinning) lets a picked Leather go too,
     -- unless you know Skinning.
     if gives == "skinning" and not Grinding.OffersLeather() then return nil end
+    -- Lockboxes only while you know Lockpicking.
+    if gives == "lockbox" and not (ns.Lockboxes and ns.Lockboxes.Known()) then return nil end
     -- An old "route" (the Route chip, now Route Mode on each page) is
     -- not in GIVES, so it reads as any mob.
     for _, entry in ipairs(Grinding.GIVES) do
@@ -749,7 +759,7 @@ function Grinding:Camps(filter)
     local unknownTotal = 0
 
     -- Ore and Herbs are nodes, never camps of mobs.
-    if Grinding.IsNodeView(gives) then return camps, 0, low, high end
+    if Grinding.IsNodeView(gives) or Grinding.IsLockboxView(gives) then return camps, 0, low, high end
     -- A spot only skinning names is the Leather view's, unless skinning shows.
     local skinOnlyShown = gives == "skinning" or ns.DB:ShowsSkinning()
 
@@ -941,6 +951,8 @@ function Grinding:Command(rest)
             self:SetGives((word == "ore" or word == "mining") and "ore" or "herbs")
         elseif word == "fish" or word == "fishing" then
             self:SetGives("fish")
+        elseif word == "lockbox" or word == "lockboxes" then
+            self:SetGives("lockbox")
         else
             local typed = word:gsub("s$", "")
             for _, kind in ipairs(Grinding.TYPES) do

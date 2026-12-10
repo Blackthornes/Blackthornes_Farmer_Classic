@@ -1010,10 +1010,16 @@ end
 --- A pocket you picked: no kill and no drop rate, but its coin and items
 --- go into the session's loot and gold, under the mob it came from.
 function Tracker:PickedPocket()
-    local pocket, mobName = ns.Harvest:PocketLoot()
+    local pocket, mobName, npcID = ns.Harvest:PocketLoot()
     if not pocket then return end
 
     local names, quantities, copper = self:LootedItems(true)
+    -- Kept by mob for the Grind tab's Lockboxes, your own play only; a
+    -- mob ID that can't be read writes nothing there.
+    if ns.Lockboxes then
+        local ok, err = pcall(ns.Lockboxes.NotePocket, ns.Lockboxes, npcID, mobName, names, quantities)
+        if not ok and ns.Debug then ns.Debug("lockboxes: " .. tostring(err)) end
+    end
     local haul = { items = {}, copper = copper or 0 }
     for _, name in ipairs(names) do
         local count = tonumber(quantities[name]) or 0
