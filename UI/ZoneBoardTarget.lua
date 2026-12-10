@@ -205,9 +205,19 @@ end
 
 --- The macro a click on `name`'s row runs. A name never holds a new line;
 --- any is cut, so it can never add a line of its own.
+-- Other names a click tries, at most (a German client's "Defias-Schurkin"
+-- for the "Defias-Schurke" row): each only when nothing was found before.
+ZoneTarget.OTHER_NAMES = 3
+
 function ZoneTarget.Macro(name)
+    local others = ns.Harvest and ns.Harvest.OtherNamesOf and ns.Harvest:OtherNamesOf(name) or {}
     name = tostring(name or ""):gsub("[\r\n]", " ")
     local lines = { "/cleartarget", "/targetexact " .. name, "/cleartarget [dead]" }
+    for index, other in ipairs(others) do
+        if index > ZoneTarget.OTHER_NAMES then break end
+        lines[#lines + 1] = "/targetexact [noexists] " .. other:gsub("[\r\n]", " ")
+        lines[#lines + 1] = "/cleartarget [dead]"
+    end
     if ZoneTarget.PingOn() and ZoneTarget.CanPing() then
         lines[#lines + 1] = "/ping [@target,exists] attack"
     end

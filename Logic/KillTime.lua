@@ -118,6 +118,8 @@ function KillTime:Target()
     local gotName, name = pcall(UnitName, "target")
     name = gotName and Readable(name) or nil
     if not name then return nil end
+    -- A mob's other name is timed under the one its kills are kept under.
+    name = ns.Harvest:KeptName(ns.Harvest.NpcID(guid), name)
     local key = name
     if ns.Tracker and ns.Tracker.KeyHere then
         local gotKey, here = pcall(ns.Tracker.KeyHere, ns.Tracker, name)

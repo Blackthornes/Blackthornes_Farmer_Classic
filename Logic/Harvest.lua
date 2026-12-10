@@ -517,11 +517,16 @@ function Harvest:PocketLoot()
             local ok, guid = pcall(UnitGUID, unit)
             if ok and Readable(guid) == living then
                 local name = NameOf(unit)
-                if name then return true, name end
+                if name then return true, self:KeptName(Harvest.NpcID(living), name) end
             end
         end
     end
-    return true, NameOf("target")
+    local name, guid = NameOf("target"), nil
+    if name and UnitGUID then
+        local ok, value = pcall(UnitGUID, "target")
+        guid = ok and Readable(value) or nil
+    end
+    return true, self:KeptName(Harvest.NpcID(guid), name)
 end
 
 --- The mob ID in a creature's guid ("Creature-0-4621-389-76516-11320-..."
@@ -1143,18 +1148,57 @@ end
 -- (OneNamePerMob). An English client names each ID once and runs as before.
 -- The table is per language, so a player who changes the client's
 -- language keeps that language's names.
+--
+-- A live mob's name is read the same way (2026-12-10: the tooltip said
+-- "Kills: 0/20" over the second name, and a kill goal set on it never
+-- counted): KeptName by its ID wherever the client names a live mob, and
+-- KeptNameOf by name alone where no ID comes with it (a goal's mob, the XP
+-- line). The other names an ID was seen under are kept beside its one name
+-- (`npcOtherNames[locale][id][name] = true`, never rename), so a goal on
+-- one of them counts and the Zone Board's click to target tries them too.
 --------------------------------------------------------------------------------
 
-local function OneNames()
+-- The per-language table `key` of the save; made when `make`, else nil
+-- until it exists. Nil on an English client.
+local function ByLocale(key, make)
     local Util = ns.Util
     if not (Util and Util.EnglishClient) or Util.EnglishClient() then return nil end
     local db = ns.db
     if type(db) ~= "table" then return nil end
     local ok, locale = pcall(GetLocale)
     if not ok or type(locale) ~= "string" then return nil end
-    if type(db.npcOneName) ~= "table" then db.npcOneName = {} end
-    if type(db.npcOneName[locale]) ~= "table" then db.npcOneName[locale] = {} end
-    return db.npcOneName[locale]
+    if type(db[key]) ~= "table" then
+        if not make then return nil end
+        db[key] = {}
+    end
+    if type(db[key][locale]) ~= "table" then
+        if not make then return nil end
+        db[key][locale] = {}
+    end
+    return db[key][locale]
+end
+
+local function OneNames()
+    return ByLocale("npcOneName", true)
+end
+
+-- Other names kept for one ID, at most.
+Harvest.OTHER_NAMES = 4
+
+--- Notes `name` as another name of mob `npcID`.
+local function NoteOther(npcID, name)
+    if type(npcID) ~= "number" or type(name) ~= "string" or name == "" then return end
+    local others = ByLocale("npcOtherNames", true)
+    if not others then return end
+    local set = others[npcID]
+    if type(set) ~= "table" then
+        set = {}
+        others[npcID] = set
+    end
+    if set[name] then return end
+    local count = 0
+    for _ in pairs(set) do count = count + 1 end
+    if count < Harvest.OTHER_NAMES then set[name] = true end
 end
 
 -- The English name the shipped data gives an ID: kept from an English
@@ -1174,9 +1218,72 @@ function Harvest:OneName(npcID, name)
     local names = OneNames()
     if not names then return name end
     local kept = names[npcID]
-    if type(kept) == "string" and kept ~= "" then return kept end
+    if type(kept) == "string" and kept ~= "" then
+        if kept ~= name then NoteOther(npcID, name) end
+        return kept
+    end
     names[npcID] = name
     return name
+end
+
+--- The name a live mob of `npcID`, called `name` by the client, has its
+--- kills under. Only reads: nothing is kept for a mob not looted yet.
+function Harvest:KeptName(npcID, name)
+    if type(npcID) ~= "number" or type(name) ~= "string" or name:match("^Creature #") then return name end
+    if DataName(npcID, name) then return name end
+    local names = ByLocale("npcOneName", false)
+    local kept = names and names[npcID]
+    if type(kept) == "string" and kept ~= "" then return kept end
+    return name
+end
+
+--- The name `name` has its kills under, by name alone (any capitals): the
+--- kept name of the mob it is another name of. A name another mob keeps as
+--- its own, or one two mobs share as another name, stays as it is.
+function Harvest:KeptNameOf(name)
+    if type(name) ~= "string" or name == "" then return name end
+    local names, others = ByLocale("npcOneName", false), ByLocale("npcOtherNames", false)
+    if not (names and others) then return name end
+    local lower, found = name:lower(), nil
+    for npcID, set in pairs(others) do
+        if type(set) == "table" then
+            for other in pairs(set) do
+                if type(other) == "string" and other:lower() == lower then
+                    local kept = names[npcID]
+                    if type(kept) == "string" and kept ~= "" then
+                        if found and found ~= kept then return name end
+                        found = kept
+                    end
+                end
+            end
+        end
+    end
+    if not found then return name end
+    for _, kept in pairs(names) do
+        if type(kept) == "string" and kept:lower() == lower then return name end
+    end
+    return found
+end
+
+--- The other names mobs kept as `kept` were seen under, sorted.
+function Harvest:OtherNamesOf(kept)
+    local list = {}
+    if type(kept) ~= "string" or kept == "" then return list end
+    local names, others = ByLocale("npcOneName", false), ByLocale("npcOtherNames", false)
+    if not (names and others) then return list end
+    local seen = { [kept] = true }
+    for npcID, set in pairs(others) do
+        if names[npcID] == kept and type(set) == "table" then
+            for name in pairs(set) do
+                if type(name) == "string" and not seen[name] then
+                    seen[name] = true
+                    list[#list + 1] = name
+                end
+            end
+        end
+    end
+    table.sort(list)
+    return list
 end
 
 --- Puts each mob ID kept under two names back under one, in the drop
@@ -1234,6 +1341,7 @@ function Harvest:OneNamePerMob()
                 end
                 for _, move in ipairs(moves) do self:MoveRecord(move[1], move[2], keep) end
                 Harvest.MoveTally(tracker, mob, keep)
+                NoteOther(npcID, mob)
             end
         end
     end

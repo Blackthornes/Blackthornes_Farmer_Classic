@@ -355,6 +355,9 @@ end
 function XP:Killed(name, amount)
     local session = self.session
     if not session then return end
+    -- A mob's other name goes with the one its kills are kept under.
+    local Harvest = ns.Harvest
+    if Harvest and Harvest.KeptNameOf then name = Harvest:KeptNameOf(name) end
     session.kills = session.kills + 1
     session.killXP = session.killXP + amount
 

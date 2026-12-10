@@ -189,12 +189,14 @@ end
 --- known by, else "Creature #ID", as the harvest keeps it. Nothing is
 --- written here; asking the game a name is left to the loot window.
 function KillTooltip:MobName(unit, guid)
+    local npcID = ns.Harvest.NpcID(guid)
     if unit and type(UnitName) == "function" then
         local ok, value = pcall(UnitName, unit)
         local name = ok and ns.Harvest.Readable(value) or nil
-        if name then return name end
+        -- A mob's other name (a German "Defias-Schurkin") reads as the one
+        -- its kills are kept under.
+        if name then return ns.Harvest:KeptName(npcID, name) end
     end
-    local npcID = ns.Harvest.NpcID(guid)
     if not npcID then return nil end
     return ns.Harvest.KnownNpcName(npcID) or ("Creature #%d"):format(npcID)
 end

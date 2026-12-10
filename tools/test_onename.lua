@@ -96,6 +96,9 @@ local merged = Harvest.records["Defias-Schlägerin|Westfall|"]
 suite.check("the drop records add up", Harvest.records["Defias-Schläger|Westfall|"] == nil
     and merged and merged.corpses == 40 and merged.items["Linen Cloth"].count == 13)
 suite.check("new kills go to the kept name", ns.db.npcOneName.deDE[THUG] == "Defias-Schlägerin")
+suite.check("the name put back is kept as its other name",
+    type(ns.db.npcOtherNames) == "table" and type(ns.db.npcOtherNames.deDE) == "table"
+    and type(ns.db.npcOtherNames.deDE[THUG]) == "table" and ns.db.npcOtherNames.deDE[THUG]["Defias-Schläger"] == true)
 Loot("Defias-Schläger", THUG, {})
 suite.check("so the next one adds to it", thug.kills == 41 and mobs["Defias-Schläger"] == nil, thug.kills)
 
