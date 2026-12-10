@@ -197,6 +197,11 @@ function Theme.TextWidth(size, text)
         measures[size] = label
     end
 
+    -- Measured outlined: a see-through panel outlines its words, which
+    -- makes them wider, and a column sized from the plain word cut
+    -- "#16 of 300" to "#16 of 3..." with the mouse off the panel.
+    pcall(label.SetFont, label, font, Theme.sizes[size] or tonumber(size) or Theme.sizes.normal, "OUTLINE")
+
     -- Colour codes take no room on screen.
     label:SetText(ns.Util and ns.Util.StripColor(text) or text)
 
