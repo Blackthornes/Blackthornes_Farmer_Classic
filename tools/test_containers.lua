@@ -23,17 +23,7 @@ local SLOTS = {
 }
 _G.C_Container = {
     GetContainerItemInfo = function(_, slot) return SLOTS[slot] end,
-    UseContainerItem = function() end,
 }
-_G.hooksecurefunc = function(target, name, fn)
-    if type(target) == "string" then target, name, fn = _G, target, name end
-    local original = target[name]
-    target[name] = function(...)
-        local result = original(...)
-        fn(...)
-        return result
-    end
-end
 
 Harvest:OnEnable()
 Tracker:OnEnable()
@@ -42,6 +32,13 @@ ns.Gathering:OnEnable()
 Containers:OnEnable()
 
 local fire = ns.eventFrame:GetScript("OnEvent")
+
+--- An item used from the bags: the game locks it until its window closes.
+local function Use(slot)
+    SLOTS[slot].isLocked = true
+    fire(ns.eventFrame, "ITEM_LOCK_CHANGED", 0, slot)
+    SLOTS[slot].isLocked = nil
+end
 
 local PEARL = { name = "Iridescent Pearl", id = 5500 }
 local MEAT = { name = "Tangy Clam Meat", id = 5504 }
@@ -72,7 +69,7 @@ Open({ CLAM })
 suite.check("the murloc is a kill", Tracker:Store()["Bluegill Murloc"].kills == 1)
 
 -- The clam opened from the bags, the corpse still targeted.
-C_Container.UseContainerItem(0, 1)
+Use(1)
 clock = clock + 1
 Open({ PEARL, MEAT })
 
@@ -87,13 +84,13 @@ suite.check("nor another kill", Tracker:Store()["Bluegill Murloc"].kills == 1)
 
 -- A potion is no container: the corpse looted next is the corpse's.
 env.world.target = { name = "Bluegill Murloc", level = 21, dead = true, guid = "Creature-0-1-2-3-1024-2" }
-C_Container.UseContainerItem(0, 2)
+Use(2)
 Open({ CLAM })
 suite.check("a potion drunk, then a corpse: a kill", Tracker:Store()["Bluegill Murloc"].kills == 2)
 suite.check("not an opening", Containers:Store()["Minor Healing Potion"] == nil)
 
 -- A clam clicked, then a corpse looted later: the corpse's.
-C_Container.UseContainerItem(0, 1)
+Use(1)
 clock = clock + Containers.OPEN_SECONDS + 2
 env.world.target = { name = "Bluegill Murloc", level = 21, dead = true, guid = "Creature-0-1-2-3-1024-3" }
 Open({ CLAM })
@@ -101,7 +98,7 @@ suite.check("a stale click does not claim a corpse", Tracker:Store()["Bluegill M
 suite.check("the clam count stays", Containers:Store()["Thick-shelled Clam"].opens == 1)
 
 -- A clam clicked, but the client says the window is a corpse's.
-C_Container.UseContainerItem(0, 1)
+Use(1)
 _G.GetLootSourceInfo = function(slot) if slot == 1 then return "Creature-0-1-2-3-1024-4", 1 end end
 env.world.target = { name = "Bluegill Murloc", level = 21, dead = true, guid = "Creature-0-1-2-3-1024-4" }
 Open({ CLAM })
@@ -114,7 +111,7 @@ clock = clock + 10
 -- A clam opened with no click seen
 --------------------------------------------------------------------------------
 
--- The game's bag button need not go through the call we watch. The loot
+-- The item lock may not be seen (a client that sends none). The loot
 -- window still names the clam by its item guid, found in the bags.
 local GUIDS = { [1] = "Item-4620-0-4000000AB12", [2] = "Item-4620-0-4000000AB13" }
 local realCItem, realLocation = _G.C_Item, _G.ItemLocation
@@ -148,13 +145,13 @@ suite.check("an item not in the bags is not guessed", Containers:Store()["Thick-
 SLOTS[1].hasLoot = nil
 -- (Its guid is one the bags don't show, so only the click can name it.)
 _G.GetLootSourceInfo = function(slot) if slot <= 2 then return "Item-4620-0-4000000CCCC", 1 end end
-C_Container.UseContainerItem(0, 1)
+Use(1)
 Open({ PEARL, MEAT })
 suite.check("unsure click with an item source counts", Containers:Store()["Thick-shelled Clam"].opens == 4, tostring(Containers:Store()["Thick-shelled Clam"].opens) .. " " .. tostring(Containers:Store()["Minor Healing Potion"]))
 
 _G.GetLootSourceInfo = nil
 env.world.target = { name = "Bluegill Murloc", level = 21, dead = true, guid = "Creature-0-1-2-3-1024-6" }
-C_Container.UseContainerItem(0, 1)
+Use(1)
 Open({ CLAM })
 suite.check("unsure click does not claim a corpse", Tracker:Store()["Bluegill Murloc"].kills == kills + 1)
 suite.check("and is no opening", Containers:Store()["Thick-shelled Clam"].opens == 4)
