@@ -600,9 +600,14 @@ function Transfer:Remove(id, done)
         local job = jobs[index]
         local store = Share.Store(job.section.key)
         local own = type(store) == "table" and store[job.key]
-        if type(own) ~= "table" or type(job.credit) ~= "table" then return end
-        Subtract(job.section.spec, own, job.credit)
-        if Empty(job.section.spec, own) then store[job.key] = nil end
+        if type(own) == "table" and type(job.credit) == "table" then
+            Subtract(job.section.spec, own, job.credit)
+            if Empty(job.section.spec, own) then store[job.key] = nil end
+        end
+        -- Crossed off as it comes out: a removal cut short by a reload
+        -- takes only what is left when Remove is pressed again.
+        local credits = held.credit[job.section.key]
+        if type(credits) == "table" then credits[job.key] = nil end
     end, function()
         ns.db.shareIn[key] = nil
         self.removing[key] = nil
