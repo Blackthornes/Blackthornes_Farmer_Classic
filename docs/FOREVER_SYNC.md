@@ -191,5 +191,21 @@ Copied over since, one at a time:
   Grind to 60 and Level Up, Polestar, Forever's data and recipients, and
   release and tooling work.
 
+- Idea check of 2026-12-12 (Trent's yes, 2026-12-13): `b2e6c5d` the gather
+  arrow moves on past spots you reached; the goal arrow putting itself away
+  on arrival; `b0c63a0` clam openings without the bag hook; `ced72d4` open
+  what is already in the bags; `b3b5461` the Rankings search box; two
+  German mob names as one and a mob's other name (`b7e2386`, `cb9cac6`);
+  `a87322c` removing an import a record at a time; `d2011be` the Zone
+  Board hunt ending with the arrow; `7915325` a light gather route;
+  `e53dbaf` and `c843fc0` Kills & Loot columns and how to bring it back;
+  `3e5dd41` middle-click on the shared minimap button (FILE_VERSION 5);
+  `5b5dc5b` Take Me There on the Rankings menu; the lock gem (Kills & Loot
+  and the Zone Board only); `2dd7e21` lockboxes on the Grind tab with chest
+  pins (Rares, Level Up and the grouped pins left out); Travel FILE_VERSION
+  9 (the Hearthstone spot), as Pets'. Not taken: `02d64dc`, `c34cd70`,
+  `7d7370c` (built on Panel Style and Level Up, not on Era), `d042292` and
+  `49882cd` (Forever's newer fishing window; Classic's differs).
+
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
