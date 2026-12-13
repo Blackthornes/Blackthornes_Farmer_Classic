@@ -12,7 +12,7 @@
 -- unless false) and `goalSpotsUnder`.
 --
 -- Lock Panels (the owner, 2026-12-08, from a player's ask): a round gold
--- lock gem on Kills & Loot, the Zone Board and the Grind to 60 mini panel,
+-- lock gem on Kills & Loot and the Zone Board,
 -- and a "Lock Panels:" switch on the Settings Windows page. A locked panel
 -- won't drag; its size grip still works and Move Windows can still place
 -- it. Saved, account wide, never renamed: `lockedPanels` (a table of
@@ -156,15 +156,15 @@ end
 function PanelLock:Set(id, on)
     if not ns.db then return end
     Store(id, on)
-    self:PaintAll()
+    PanelLock:PaintAll()
     SettingsChanged()
 end
 
---- The Settings switch: on locks all three, off frees all three.
+--- The Settings switch: on locks both panels, off frees both.
 function PanelLock:SetAll(on)
     if not ns.db then return end
     for _, id in ipairs(PanelLock.IDS) do Store(id, on) end
-    self:PaintAll()
+    PanelLock:PaintAll()
     SettingsChanged()
 end
 
@@ -259,7 +259,8 @@ function PanelLock:Gem(parent, id, size)
     button:SetScript("OnLeave", function(self) Hover(self, false) end)
     button:SetScript("OnClick", function(self)
         PanelLock:Set(self.lockId, not PanelLock.IsLocked(self.lockId))
-        if self.IsMouseOver and self:IsMouseOver() then Tip(self) end
+        local over = self.IsMouseOver
+        if over and over(self) then Tip(self) end
     end)
 
     local list = self.gems[id] or {}
