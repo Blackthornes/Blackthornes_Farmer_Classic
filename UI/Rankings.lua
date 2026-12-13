@@ -234,6 +234,20 @@ function RankingsUI:Build(frame)
     summary:SetPoint("RIGHT", filters, "RIGHT", -2, 0)
     self.summary = summary
 
+    -- A search box on the right of the chips' row (2026-12-09): it keeps
+    -- the mobs whose name, zone, level or a drop matches. As wide as its
+    -- hint, so a longer language grows it to the left. Never saved; the
+    -- words go when the window closes.
+    local hint = L["a mob, a zone, a level, or a drop"]
+    local search = Widgets.CreateSearchBox(view, hint, function(text) RankingsUI:SetQuery(text) end)
+    local boxWidth = math.max(160, math.ceil(Theme.TextWidth("normal", hint)) + 26 + 26 + 8)
+    search:SetWidth(boxWidth)
+    search:SetPoint("RIGHT", filters, "RIGHT", 0, 0)
+    self.search, self.searchWidth = search, boxWidth
+    if ns.UI.frame and ns.UI.frame.HookScript then
+        ns.UI.frame:HookScript("OnHide", function() RankingsUI:ClearQuery() end)
+    end
+
     -- Below the portrait, as wide as the Search tab's results.
     self.panelTop = top + 18 + 4 + 22 + 6
     local panel = Theme.CreatePanel(view, "panel", "border")
@@ -761,7 +775,8 @@ local function EntryTexts(data)
     texts.rank = tostring(entry.rank)
     local climb = RankingsUI:ClimbOf(entry)
     if climb then texts.mob = texts.mob .. "  " .. Util.Colored("good", "+" .. climb) end
-    texts.best = entry.best and entry.best.name or ""
+    -- A search that matched another drop shows that drop instead.
+    texts.best = data.drop or entry.best and entry.best.name or ""
 
     if entry.group == "measured" then
         texts.worth = ns.Value.Coins(entry.value)
@@ -839,7 +854,10 @@ function RankingsUI:UpdateRow(row, data, index)
     row.mob:SetTextColor(Theme.Unpack(entry.group == "pending" and "muted" or "text"))
     row.best:SetTextColor(Theme.Unpack(entry.group == "pending" and "dim" or "muted"))
     -- The best drop in its rarity colour, once the game says what that is.
-    if entry.best and entry.best.name then
+    if data.drop then
+        local r, g, b = ns.Util.ItemRGB(data.drop)
+        if r then row.best:SetTextColor(r, g, b) end
+    elseif entry.best and entry.best.name then
         local r, g, b = ns.Util.ItemRGB(entry.best.name, entry.best.id)
         if r then row.best:SetTextColor(r, g, b) end
     end
@@ -1090,31 +1108,35 @@ function RankingsUI:WorldViewRows(data)
 
     local yours = PlayerBand()
     local bands = {}
+    local query = self.query
     for _, entry in ipairs(data.bands) do
-        local row = { type = "wband", band = entry, label = WorldDrops.BandLabel(entry.band),
-            kills = entry.kills, measured = WorldDrops.Measured(entry),
-            best = entry == data.best or nil, yours = entry.band == yours or nil }
-        if row.measured then
-            local greens = entry.drops[2] or 0
-            row.greens = greens
-            row.rate = greens / entry.kills
-            row.pct = RankingsUI.Percent(greens, entry.kills)
-            row.oneIn = WorldDrops.OneIn(entry.kills, greens)
-            row.share = data.bestRate and row.rate / data.bestRate or 0
-            row.killsText = tostring(entry.kills)
-            row.greensText = tostring(greens)
-            row.oneInText = row.oneIn and L.Format("1 in %d", row.oneIn) or L["None yet"]
-        else
-            row.progress = math.min(1, entry.kills / WorldDrops.MIN_KILLS)
-            row.killsText = L.Format("%1$d of %2$d", entry.kills, WorldDrops.MIN_KILLS)
-            row.greensText = "-"
-            row.oneInText = L["Needs more kills"]
+        if not query or RankingsUI.BandMatch(entry, query) then
+            local row = { type = "wband", band = entry, label = WorldDrops.BandLabel(entry.band),
+                kills = entry.kills, measured = WorldDrops.Measured(entry),
+                best = entry == data.best or nil, yours = entry.band == yours or nil }
+            if row.measured then
+                local greens = entry.drops[2] or 0
+                row.greens = greens
+                row.rate = greens / entry.kills
+                row.pct = RankingsUI.Percent(greens, entry.kills)
+                row.oneIn = WorldDrops.OneIn(entry.kills, greens)
+                row.share = data.bestRate and row.rate / data.bestRate or 0
+                row.killsText = tostring(entry.kills)
+                row.greensText = tostring(greens)
+                row.oneInText = row.oneIn and L.Format("1 in %d", row.oneIn) or L["None yet"]
+            else
+                row.progress = math.min(1, entry.kills / WorldDrops.MIN_KILLS)
+                row.killsText = L.Format("%1$d of %2$d", entry.kills, WorldDrops.MIN_KILLS)
+                row.greensText = "-"
+                row.oneInText = L["Needs more kills"]
+            end
+            bands[#bands + 1] = row
         end
-        bands[#bands + 1] = row
     end
+    if #bands == 0 then return { { type = "note", text = L["No mobs match."] } } end
 
     local rows = self:SortWorld(bands)
-    local worth = WorthLine(data)
+    local worth = not query and WorthLine(data)
     if worth then rows[#rows + 1] = { type = "wnote", text = worth } end
     return rows
 end
@@ -1175,13 +1197,18 @@ end
 function RankingsUI:OnRowClick(data, button)
     if not data.entry then return end
 
-    -- Right-click offers to hide the mob (HideMenu).
+    -- Right-click: Open Loot Table, Take Me There, then hide the mob (HideMenu).
     if button == "RightButton" then
         -- What a click does comes first (2026-10-29).
-        ns.HideMenu:Open({
+        local menu = {
             { kind = "action", text = L["Open Loot Table"],
-                run = function() RankingsUI:OnRowClick(data, "LeftButton") end },
-            { kind = "source", name = ns.Tracker.NameOf(data.entry.mob) } })
+                run = function() RankingsUI:OnRowClick(data, "LeftButton") end } }
+        if ns.Rankings:Camp(data.entry) then
+            menu[#menu + 1] = { kind = "action", text = L["Take Me There"],
+                run = function() ns.Rankings:TakeMeThere(data.entry) end }
+        end
+        menu[#menu + 1] = { kind = "source", name = ns.Tracker.NameOf(data.entry.mob) }
+        ns.HideMenu:Open(menu)
         return
     end
 
@@ -1212,12 +1239,29 @@ end
 function RankingsUI:Rows(board, all)
     local rows = {}
     local wanted = not all and self.group or nil
+    -- The search box's words: the columns are fitted on the whole board.
+    local query = not all and self.query or nil
 
     -- The World Drops chip has its own layout: tiles and band rows.
     if self.world and not all then return self:WorldViewRows(self.world) end
 
     local function Add(group, emptyText)
         local entries = board[group]
+        local drops
+        if query then
+            local kept = {}
+            drops = {}
+            for _, entry in ipairs(entries) do
+                local ok, drop = RankingsUI.Match(entry, query)
+                if ok then
+                    kept[#kept + 1] = entry
+                    drops[entry] = drop
+                end
+            end
+            -- Only the boards with a match show while searching.
+            if #kept == 0 then return end
+            entries, emptyText = kept, nil
+        end
         if #entries == 0 and not emptyText then return end
 
         rows[#rows + 1] = { type = "heading", group = group,
@@ -1231,11 +1275,11 @@ function RankingsUI:Rows(board, all)
         -- The bars are measured against the board's best, wherever the
         -- sort has put it.
         local top = 0
-        for _, entry in ipairs(entries) do
+        for _, entry in ipairs(board[group]) do
             if (entry.value or 0) > top then top = entry.value end
         end
         for _, entry in ipairs(self:SortEntries(entries)) do
-            rows[#rows + 1] = { type = "mob", entry = entry, top = top }
+            rows[#rows + 1] = { type = "mob", entry = entry, top = top, drop = drops and drops[entry] or nil }
         end
     end
 
@@ -1256,10 +1300,123 @@ function RankingsUI:Rows(board, all)
     end
 
     if not wanted or wanted == "worlddrops" then
-        for _, row in ipairs(self:WorldRows(not wanted) or {}) do rows[#rows + 1] = row end
+        local world = self:WorldRows(not wanted) or {}
+        -- Searching, only the level bands that match stay, under their heading.
+        if query then
+            local kept = {}
+            for _, row in ipairs(world) do
+                if row.type == "band" and RankingsUI.BandMatch(row.band, query) then kept[#kept + 1] = row end
+            end
+            world = #kept > 0 and { world[1] } or {}
+            for _, row in ipairs(kept) do world[#world + 1] = row end
+        end
+        for _, row in ipairs(world) do rows[#rows + 1] = row end
+    end
+
+    if query and #rows == 0 then
+        rows[1] = { type = "note", text = L["No mobs match."] }
     end
 
     return rows
+end
+
+--- The search box's words, trimmed, or nil when there are none.
+local function Words(text)
+    text = type(text) == "string" and Util.Trim(text) or ""
+    return text ~= "" and text or nil
+end
+RankingsUI.Words = Words
+
+local function Has(text, lower)
+    return type(text) == "string" and text:lower():find(lower, 1, true) ~= nil
+end
+
+--- Does a mob's entry match the search box's words? A number keeps a mob
+--- whose level range holds it; words match its name, where it is, or any
+--- drop known for it. Returns true and, when the match is a drop other than
+--- the best one, that drop's name.
+function RankingsUI.Match(entry, query)
+    local level = query:match("^%d+$") and tonumber(query)
+    if level then
+        local low = entry.minLevel
+        local high = entry.maxLevel or low
+        return low ~= nil and level >= low and level <= high
+    end
+
+    local lower = query:lower()
+    if Has(ns.Tracker.ShowKey(entry.mob), lower) or Has(entry.mob, lower) or Has(entry.where, lower) then
+        return true
+    end
+    local best = entry.best and entry.best.name
+    if Has(best, lower) then return true end
+    local details = entry.details
+    if type(details) ~= "table" then return false end
+    for _, drop in ipairs(type(details.priced) == "table" and details.priced or {}) do
+        if type(drop) == "table" and drop.name ~= best and Has(drop.name, lower) then return true, drop.name end
+    end
+    for _, name in ipairs(type(details.unpriced) == "table" and details.unpriced or {}) do
+        if Has(name, lower) then return true, name end
+    end
+    return false
+end
+
+--- Does a World Drops level band match? A number inside the band, or words
+--- in its name or its best item's name.
+function RankingsUI.BandMatch(band, query)
+    if type(band) ~= "table" then return false end
+    local level = query:match("^%d+$") and tonumber(query)
+    local WorldDrops = ns.WorldDrops
+    if level then
+        return band.band ~= nil and level >= band.band and level <= band.band + (WorldDrops.BAND or 1) - 1
+    end
+    local lower = query:lower()
+    return Has(WorldDrops.BandLabel(band.band), lower) or Has(band.best and band.best.name, lower)
+end
+
+-- A board this many mob rows long waits for a pause in typing.
+RankingsUI.TYPING_ROWS = 300
+RankingsUI.TYPING_WAIT = 0.15
+
+local function BoardSize(board)
+    local n = 0
+    for _, group in ipairs({ "measured", "estimate", "pending" }) do
+        n = n + #(type(board) == "table" and board[group] or {})
+    end
+    return n
+end
+
+--- The search box changed: draw the board again from the one already
+--- built, never building it again. A big board waits for a short pause in
+--- typing, so a word typed fast draws once.
+function RankingsUI:SetQuery(text)
+    local query = Words(text)
+    if query == self.query then return end
+    self.query = query
+    self.queryMoved = true
+    if not self.board then return end
+
+    if BoardSize(self.board) >= self.TYPING_ROWS and C_Timer and type(C_Timer.After) == "function" then
+        self.typingAt = (self.typingAt or 0) + 1
+        local mine = self.typingAt
+        local ok = pcall(C_Timer.After, self.TYPING_WAIT, function()
+            if RankingsUI.typingAt == mine then RankingsUI:DrawQuery() end
+        end)
+        if ok then return end
+    end
+    self:DrawQuery()
+end
+
+function RankingsUI:DrawQuery()
+    if not (self.board and self.view and self.view:IsShown()) then return end
+    self:Draw(self.board)
+end
+
+--- The window closed: the words go, with nothing saved.
+function RankingsUI:ClearQuery()
+    if self.search then self.search:SetText("") end
+    if self.query == nil then return end
+    self.query = nil
+    self.queryMoved = true
 end
 
 -- How wide each text on the board is, kept for the session: fitting the
@@ -1305,7 +1462,7 @@ end
 --- Where moved with each).
 function RankingsUI:FitColumns(rows)
     if self.world then return self:FitWorldColumns(rows) end
-    if self.group and self.board then rows = self:Rows(self.board, true) end
+    if (self.group or self.query) and self.board then rows = self:Rows(self.board, true) end
     local widths = {}
     for key, w in pairs(BASE_WIDTH) do widths[key] = w end
 
@@ -1435,7 +1592,7 @@ end
 function RankingsUI:HeadWidth()
     local button = ns.UI and ns.UI.settingsButton
     local right = (button and button:GetWidth() or 0) + 8 + PADDING
-    local chips = (self.chipsEnd or self.headOffset or 0) + 8
+    local chips = (self.chipsEnd or self.headOffset or 0) + 8 + (self.searchWidth or 0) + 8
         + Theme.TextWidth("small", self:PriceText()) + 6
     local ticks = self.ticksEnd or 0
     return (ns.UI.HEAD_LEFT or PADDING) + math.max(chips, ticks) + right
@@ -1569,7 +1726,7 @@ function RankingsUI.SameRows(old, new)
         local other = new[index]
         if row.type ~= other.type then return false end
         if row.type == "mob" then
-            if row.top ~= other.top or not SameEntry(row.entry, other.entry) then return false end
+            if row.top ~= other.top or row.drop ~= other.drop or not SameEntry(row.entry, other.entry) then return false end
         elseif not Same(row, other, 3) then
             return false
         end
@@ -1590,8 +1747,11 @@ function RankingsUI:Draw(board, rows)
     self.wantArrive = nil
     self.shownGroup = self.group
     self.arriving = fresh
-    -- A redraw after a kill keeps your place on the board.
-    self.list:SetData(rows, not fresh)
+    -- A redraw after a kill keeps your place on the board; new search words
+    -- start from the top.
+    local searched = self.queryMoved
+    self.queryMoved = nil
+    self.list:SetData(rows, not fresh and not searched)
     self.arriving = false
     self.drawn = true
     if fresh then self.list:Arrive() end

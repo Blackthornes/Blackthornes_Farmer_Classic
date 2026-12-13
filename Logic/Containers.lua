@@ -7,10 +7,12 @@
 -- would not say where the loot came from, could put a pearl down as that
 -- mob's drop. And a Giant Clam or a chest out in the world opens one too.
 --
--- A bag item counts when its window opens within OPEN_SECONDS of the click
--- and the client says it holds loot (or, when it won't say, the window names
--- an item as its source). With no click seen, a window that names an item in
--- the bags as its source, and no creature, is that item's. Each opening is one, kept by the
+-- A bag item counts when its window opens within OPEN_SECONDS of the game
+-- locking it (an item used is locked while its window is open; the game's
+-- bag-use call is never hooked) and the client says it holds loot (or, when
+-- it won't say, the window names an item as its source). With no lock seen,
+-- a window that names an item in the bags as its source, and no creature,
+-- is that item's. Each opening is one, kept by the
 -- item's name in `containers.opened`, account wide, with how many of the
 -- openings gave each item and how many came out. Nothing says where a clam
 -- was opened, which says nothing about where it came from: Where? reads the
@@ -217,7 +219,53 @@ function Containers:OnUsed(bag, slot)
     local id, name, hasLoot = Containers.SlotItem(bag, slot)
     if hasLoot == false or not name or Containers.IsGear(id) then return end
 
-    self.opening = { id = id, name = name, at = Now(), unsure = hasLoot ~= true }
+    self.opening = { id = id, name = name, at = Now(), unsure = hasLoot ~= true, bag = bag, slot = slot }
+end
+
+--- Is this bag slot locked by the game right now? Nil when it won't say.
+function Containers.SlotLocked(bag, slot)
+    local locked
+    if type(C_Container) == "table" and type(C_Container.GetContainerItemInfo) == "function" then
+        local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+        if ok and type(info) == "table" then
+            pcall(function() locked = info.isLocked == true end)
+        end
+        return locked
+    end
+
+    if type(GetContainerItemInfo) == "function" then
+        local ok, _, _, held = pcall(GetContainerItemInfo, bag, slot)
+        if ok then
+            pcall(function() locked = held == true or held == 1 end)
+        end
+    end
+    return locked
+end
+
+--- The game locked or freed a bag slot. An item used is locked while its
+--- loot window is open, so a slot locked with nothing on the cursor is the
+--- one used. A slot freed again before any window opened was only moved (a
+--- bag sort, say) and is forgotten. Never learn this by hooking the game's
+--- bag-use call: every bag click runs through it, and a hook there gets the
+--- addon named when the game blocks an item (2026-12-12).
+function Containers:OnItemLock(bag, slot)
+    bag, slot = ns.Harvest.ReadableNumber(bag), ns.Harvest.ReadableNumber(slot)
+    if not bag or not slot then return end
+
+    local locked = Containers.SlotLocked(bag, slot)
+    if not locked then
+        local opening = self.opening
+        if opening and not opening.looted and opening.bag == bag and opening.slot == slot then
+            self.opening = nil
+        end
+        return
+    end
+
+    if type(GetCursorInfo) == "function" then
+        local ok, held = pcall(GetCursorInfo)
+        if not ok or held then return end
+    end
+    self:OnUsed(bag, slot)
 end
 
 -- The bags looked through for the item a loot window names: the backpack,
@@ -310,8 +358,8 @@ function Containers:Opening()
         end
     end
 
-    -- No click seen (the game's bag button may not go through the call we
-    -- watch): the window's own source, when it names an item in the bags.
+    -- No lock seen: the window's own source, when it names an item in the
+    -- bags.
     local sourced = self:FromSource()
     if sourced and sourced.broken then return nil end
     return sourced
@@ -410,8 +458,11 @@ function Containers:OnLoot()
     local items, quantities = ns.Tracker:LootedItems(true)
     local mapID, x, y = ns.Harvest:PlayerMapPosition()
 
-    return ns.Gathering:Record(zone, location, name, "container", items, quantities,
+    local entry = ns.Gathering:Record(zone, location, name, "container", items, quantities,
         mapID and { x * 100, y * 100 } or nil)
+    -- A chest that needs Lockpicking gets a pin (Logic/Lockboxes.lua).
+    if ns.Lockboxes then pcall(ns.Lockboxes.ChestOpened, ns.Lockboxes, name, mapID, x, y) end
+    return entry
 end
 
 function Containers:OnLootClosed()
@@ -439,14 +490,9 @@ function Containers:OnEnable()
         Containers:OnCastSucceeded(...)
     end)
 
-    -- A post-hook: it runs after the game's own call and changes nothing.
-    if type(hooksecurefunc) == "function" then
-        local function Used(bag, slot) pcall(Containers.OnUsed, Containers, bag, slot) end
-        if type(C_Container) == "table" and type(C_Container.UseContainerItem) == "function" then
-            pcall(hooksecurefunc, C_Container, "UseContainerItem", Used)
-        end
-        if type(UseContainerItem) == "function" then
-            pcall(hooksecurefunc, "UseContainerItem", Used)
-        end
-    end
+    -- The item used is the one the game locks (OnItemLock). The game's own
+    -- bag-use call is never hooked.
+    ns.RegisterEvent(self, "ITEM_LOCK_CHANGED", function(_, _, bag, slot)
+        Containers:OnItemLock(bag, slot)
+    end)
 end

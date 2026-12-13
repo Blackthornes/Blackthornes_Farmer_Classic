@@ -1925,6 +1925,8 @@ function UI:JoinSharedMinimap()
         open = function() UI:Toggle() end,
         settings = function() if ns.SettingsUI then ns.SettingsUI:Toggle() end end,
         middle = function() UI:BringBackPanels() end,
+        -- The shared button's hover line for it (UI/SharedMinimap.lua v6).
+        middleTip = L["Middle-click for Kills & Loot."],
         -- Shift-click opens the Zone Board while it is ticked, else Farmer.
         shift = function() if not UI.OpenZoneBoard(true) then UI:Toggle() end end,
         db = function() return ns.db end,

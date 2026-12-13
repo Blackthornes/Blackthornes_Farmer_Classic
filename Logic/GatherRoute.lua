@@ -398,6 +398,18 @@ function GatherRoute.SpotKey(spot)
     return table.concat({ tostring(spot.map), tostring(spot.x), tostring(spot.y), tostring(spot.node) }, "|")
 end
 
+-- A spot's key, kept by spot table (spots don't move), so the look each
+-- second builds no strings.
+local spotKeys = setmetatable({}, { __mode = "k" })
+local function KeyOf(spot)
+    local key = spotKeys[spot]
+    if not key then
+        key = GatherRoute.SpotKey(spot)
+        spotKeys[spot] = key
+    end
+    return key
+end
+
 --- When a stop reached or gathered at `now` should be back.
 function GatherRoute.RestUntil(spot, now, gathered)
     if gathered then
@@ -413,7 +425,7 @@ end
 
 function GatherRoute:Rest(spot, now, gathered)
     if not now then return end
-    local key = GatherRoute.SpotKey(spot)
+    local key = KeyOf(spot)
     local untilAt = GatherRoute.RestUntil(spot, now, gathered)
     local had = GatherRoute.cooldown[key]
     if not had or untilAt > had then GatherRoute.cooldown[key] = untilAt end
@@ -421,7 +433,7 @@ end
 
 --- The time a stop rests until, or nil once it may be up again.
 function GatherRoute.Resting(spot, now)
-    local untilAt = GatherRoute.cooldown[GatherRoute.SpotKey(spot)]
+    local untilAt = GatherRoute.cooldown[KeyOf(spot)]
     if untilAt and now and untilAt > now then return untilAt end
     return nil
 end
@@ -570,8 +582,80 @@ function GatherRoute.PickNext(stops, map, x, y, now)
     return best
 end
 
---- What the Route view shows. Laid out again when your spots, the settings
---- or the zone you stand in move, or once a second while it runs.
+-- Seconds the zones, the loop and what each stop is worth are kept while
+-- nothing they hang on moves, so prices that drift still show.
+GatherRoute.LAYOUT_KEEP = 300
+
+--- The part of the plan that stays put while you walk: your spots by map,
+--- the zones best first, the zone the route is for, the loop and what each
+--- stop is worth. Worked out again only when your spots, gathers, settings,
+--- the hide list or the map you stand on move, or after LAYOUT_KEEP. Pricing
+--- every zone's gathers each second made a running route cost about 90 ms a
+--- second with 700 spots (Farmer 1.55.0).
+function GatherRoute:Layout(map, x, y, now)
+    local kinds = GatherRoute.Kinds()
+    local kindKeys = {}
+    for kind in pairs(kinds) do kindKeys[#kindKeys + 1] = kind end
+    table.sort(kindKeys)
+    local key = table.concat({ Stamp(), tostring(map), table.concat(kindKeys, ","), tostring(GatherRoute.page),
+        tostring(GatherRoute.ZoneOnly()), tostring(GatherRoute.LevelingOn()) }, "|")
+    local layout = self.layout
+    local fresh = layout and layout.key == key and layout.at and now and now - layout.at < GatherRoute.LAYOUT_KEEP
+    local opened = ns.Value and ns.Value.BeginPass and ns.Value:BeginPass()
+    if not fresh then
+        GatherRoute.layouts = (GatherRoute.layouts or 0) + 1
+        local byMap = self:SpotsByMap(kinds)
+        local zones = self:Zones(byMap)
+        layout = {
+            key = key, at = now, kinds = kinds, zones = zones,
+            hereZone = map and GatherRoute.ZoneOf(map) or nil,
+            spotsHere = map and byMap[map] and #byMap[map] or 0,
+        }
+        -- The zone the route is for: where you stand, or with Current Zone
+        -- Only unticked the best zone you know.
+        local routeMap = map
+        if not GatherRoute.ZoneOnly() and zones[1] then routeMap = zones[1].map end
+        layout.map = routeMap
+        layout.zone = routeMap and GatherRoute.ZoneOf(routeMap) or layout.hereZone
+        for _, entry in ipairs(zones) do
+            if entry.map ~= map then layout.best = entry; break end
+        end
+        if layout.best and zones[1] and zones[1].map == map then layout.best = nil end
+        layout.spots = routeMap and byMap[routeMap] or {}
+        self.layout = layout
+    end
+
+    if #layout.spots >= GatherRoute.MIN_SPOTS then
+        local fromX, fromY = nil, nil
+        if layout.map == map then fromX, fromY = x, y end
+        local kept = self:Kept(layout.map, layout.spots, fromX, fromY, now)
+        if kept ~= layout.kept then
+            -- A new loop (Redo Route, a loop done, the walks priced): its
+            -- colours and worth again.
+            local order, tiers = kept, nil
+            if GatherRoute.LevelingOn() then order, tiers = GatherRoute.ByTier(kept) end
+            local worth = 0
+            for _, spot in ipairs(order) do
+                local each
+                if spot.kind == "skin" then
+                    local ok, skin = pcall(ns.GrindGather.SkinWorth, ns.GrindGather, spot.node)
+                    each = ok and Number(skin) or nil
+                else
+                    each = GatherRoute.WorthEach(layout.zone or "", spot.node)
+                end
+                if each then worth = worth + each end
+            end
+            layout.kept, layout.order, layout.tiers = kept, order, tiers
+            layout.worth = worth > 0 and math.floor(worth + 0.5) or nil
+        end
+    end
+    if opened then ns.Value:EndPass() end
+    return layout
+end
+
+--- What the Route view shows. The layout is kept (GatherRoute:Layout); what
+--- moves as you walk or as time passes (done, back, yards, the next stop)
+--- is worked out again at most once a LOOK while it runs.
 --- { zone, map, here (map you stand on), spotsHere, stops = { { spot, n,
 --- yards, status, back, done, next } }, best, loopSeconds, loopWorth,
 --- needs (spots still to gather here) }
@@ -584,30 +668,14 @@ function GatherRoute:Plan()
         return cache.plan
     end
 
-    local kinds = GatherRoute.Kinds()
-    local byMap = self:SpotsByMap(kinds)
-    local zones = self:Zones(byMap)
+    local layout = self:Layout(map, x, y, now)
+    local routeMap = layout.map
     local plan = {
-        here = map, hereZone = map and GatherRoute.ZoneOf(map) or nil,
-        spotsHere = map and byMap[map] and #byMap[map] or 0,
-        kinds = kinds, stops = {}, zones = zones,
+        here = map, hereZone = layout.hereZone, spotsHere = layout.spotsHere,
+        kinds = layout.kinds, stops = {}, zones = layout.zones,
+        map = routeMap, zone = layout.zone, best = layout.best, spotsZone = #layout.spots,
     }
-
-    -- The zone the route is for: where you stand, or with Current Zone Only
-    -- unticked the best zone you know.
-    local routeMap = map
-    if not GatherRoute.ZoneOnly() and zones[1] then routeMap = zones[1].map end
-    plan.map = routeMap
-    plan.zone = routeMap and GatherRoute.ZoneOf(routeMap) or plan.hereZone
-
-    for _, entry in ipairs(zones) do
-        if entry.map ~= map then plan.best = entry; break end
-    end
-    if plan.best and zones[1] and zones[1].map == map then plan.best = nil end
-
-    local spots = routeMap and byMap[routeMap] or {}
-    plan.spotsZone = #spots
-    if #spots < GatherRoute.MIN_SPOTS then
+    if #layout.spots < GatherRoute.MIN_SPOTS then
         plan.needs = GatherRoute.MIN_SPOTS
         self.cache = { stamp = stamp, at = now, plan = plan }
         return plan
@@ -615,16 +683,11 @@ function GatherRoute:Plan()
 
     local fromX, fromY = nil, nil
     if routeMap == map then fromX, fromY = x, y end
-    local order = self:Kept(routeMap, spots, fromX, fromY, now)
-    local tiers
-    if GatherRoute.LevelingOn() then
-        order, tiers = GatherRoute.ByTier(order)
-        plan.leveling = true
-    end
+    local order, tiers = layout.order, layout.tiers
+    plan.leveling = tiers ~= nil or nil
 
     local run = self.run
     local walked, previous = 0, fromX and { x = fromX, y = fromY } or nil
-    local worth = 0
     for n, spot in ipairs(order) do
         local stop = { spot = spot, n = n, tier = tiers and tiers[spot] or nil }
         stop.done = run and run.map == routeMap and run.visited[spot] or false
@@ -645,14 +708,6 @@ function GatherRoute:Plan()
         if fromX then
             stop.yards = math.floor(GatherRoute.Yards(routeMap, fromX, fromY, spot.x, spot.y) + 0.5)
         end
-        local each
-        if spot.kind == "skin" then
-            local ok, skin = pcall(ns.GrindGather.SkinWorth, ns.GrindGather, spot.node)
-            each = ok and Number(skin) or nil
-        else
-            each = GatherRoute.WorthEach(plan.zone or "", spot.node)
-        end
-        if each then worth = worth + each end
         previous = spot
         plan.stops[n] = stop
     end
@@ -665,7 +720,7 @@ function GatherRoute:Plan()
         walked = walked + (GatherRoute.Yards(routeMap, last.x, last.y, first.x, first.y))
     end
     plan.loopSeconds = walked / GatherRoute.RUN_SPEED + #order * GatherRoute.GATHER_SECONDS
-    plan.loopWorth = worth > 0 and math.floor(worth + 0.5) or nil
+    plan.loopWorth = layout.worth
 
     self.cache = { stamp = stamp, at = now, plan = plan }
     return plan

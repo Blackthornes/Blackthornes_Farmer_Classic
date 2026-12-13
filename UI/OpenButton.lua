@@ -30,9 +30,12 @@
 -- it is hidden, emptied and handed back to UIParent, and it comes back on
 -- the panel when the fight ends.
 --
--- Open after loot (`autoOpen`, off unless ticked) opens the next one from
--- addon code each time a loot window closes, out of combat, away from those
--- places, with a free bag slot. The first one it opens is the check that
+-- Open after loot (`autoOpen`, off unless ticked; "Automatically" in
+-- Settings, which keeps the button too) opens the next one from addon code
+-- each time a loot window closes, and also when one is waiting in the bags
+-- with no loot window to close: as it is picked, as the bags change, as a
+-- fight ends or a vendor closes (`KickIfWaiting`). Always out of combat,
+-- away from those places, with a free bag slot. The first one it opens is the check that
 -- the game allows it (`openTest`, the owner 2026-10-23: no Test button):
 -- once the game refuses the call it stays off; /farm openbutton test still
 -- runs the check by hand. One that stays shut is tried
@@ -241,6 +244,13 @@ end
 
 function OpenButton:SetAuto(on)
     ns.db.autoOpen = on and true or false
+    if not on then return end
+    -- Picked again after the game refused it once: the next opening checks
+    -- again, since the game may allow it now.
+    if self:TestResult() == "blocked" then ns.db.openTest = nil end
+    self.tried = {}
+    -- Open what is in the bags now, not only after the next loot window.
+    self:Changed()
 end
 
 --- "works", "blocked" or nil when the test has not run.
@@ -273,7 +283,7 @@ function OpenButton:Changed()
     self.settling = true
     C_Timer.After(self.SETTLE, function()
         OpenButton.settling = false
-        OpenButton:Scan()
+        OpenButton:Scan(OpenButton:AutoOn() and function() OpenButton:KickIfWaiting() end or nil)
     end)
 end
 
@@ -539,7 +549,30 @@ function OpenButton:BagsTook(token)
     -- as before, which counted a clam that opened as one that stayed shut.
     self:Settle()
     self.retries = 0
-    C_Timer.After(self.AUTO_DELAY, function() OpenButton:OpenNext() end)
+    self:Kick()
+end
+
+--- Open the next one shortly, unless a try is already on its way: a loot
+--- window open, waiting for the bags, a try not judged yet or one queued.
+function OpenButton:Kick(delay)
+    if not self:MayAuto() or self.kicked then return false end
+    if self.lootOpen or self.waitBags or self.last then return false end
+    self.kicked = true
+    C_Timer.After(delay or self.AUTO_DELAY, function()
+        OpenButton.kicked = false
+        OpenButton:OpenNext()
+    end)
+    return true
+end
+
+--- Something to open is in the bags with no loot window to wait for (it
+--- came from a quest, the mail, a fight that just ended, or Automatically
+--- was just picked): open it.
+function OpenButton:KickIfWaiting()
+    if not self:MayAuto() or InCombat() or OpenButton.Busy() then return false end
+    if not self:Next(true) then return false end
+    self.retries = 0
+    return self:Kick()
 end
 
 --- The player loots by itself (the game's Auto Loot setting).
@@ -634,6 +667,7 @@ function OpenButton:OnEnable()
     ns.RegisterEvent(self, "PLAYER_REGEN_ENABLED", function()
         OpenButton.fighting = false
         OpenButton:Draw()
+        OpenButton:KickIfWaiting()
     end)
     -- Vendors and the rest, where a /use does something else.
     for open, close in pairs(PLACES) do
@@ -644,6 +678,7 @@ function OpenButton:OnEnable()
         ns.RegisterEvent(self, close, function()
             OpenButton.at[open] = nil
             OpenButton:Draw()
+            OpenButton:KickIfWaiting()
         end)
     end
     ns.RegisterEvent(self, "LOOT_OPENED", function()

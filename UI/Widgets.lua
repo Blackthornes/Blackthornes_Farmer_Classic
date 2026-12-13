@@ -1978,7 +1978,13 @@ function Widgets.CreateTabStrip(parent, tabs, onSelect, opts)
         end
         local picked = self.selected
         self.selected = false
-        self.lineX, self.lineWidth = false, false
+        -- Only the tabs marked right move, so a slide under another tab
+        -- keeps going from where it is.
+        for _, button in ipairs(self.tabs) do
+            if button.key == picked and button.right then
+                self.lineX, self.lineWidth = false, false
+            end
+        end
         if picked then self:Select(picked) end
     end
 

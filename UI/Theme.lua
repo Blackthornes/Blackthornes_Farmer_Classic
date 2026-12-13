@@ -54,6 +54,13 @@ Theme.colors = {
     -- column headings were hard to read on the window's near-black.
     muted     = { 0.545, 0.569, 0.608 },   -- #8B919B
     dim       = { 0.420, 0.440, 0.482 },   -- #6B707B
+
+    -- The game's own skill colors, for the Lockpicking a box needs against
+    -- yours (UI/LockboxView.lua): a skill-up for sure, likely, rare, none.
+    skillOrange = { 1.000, 0.502, 0.251 },   -- #FF8040
+    skillYellow = { 1.000, 1.000, 0.000 },   -- #FFFF00
+    skillGreen  = { 0.251, 0.749, 0.251 },   -- #40BF40
+    skillGrey   = { 0.502, 0.502, 0.502 },   -- #808080
 }
 
 local FONT do
@@ -196,6 +203,11 @@ function Theme.TextWidth(size, text)
         label:SetAlpha(0)
         measures[size] = label
     end
+
+    -- Measured outlined: a see-through panel outlines its words, which
+    -- makes them wider, and a column sized from the plain word cut
+    -- "#16 of 300" to "#16 of 3..." with the mouse off the panel.
+    pcall(label.SetFont, label, font, Theme.sizes[size] or tonumber(size) or Theme.sizes.normal, "OUTLINE")
 
     -- Colour codes take no room on screen.
     label:SetText(ns.Util and ns.Util.StripColor(text) or text)

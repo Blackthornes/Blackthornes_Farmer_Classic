@@ -731,6 +731,14 @@ function SettingsUI:BuildWindowsPage()
     end, true)
     controls.snapPanels:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    if ns.PanelLock then
+        local lockRow = pages:Row("general", 1, L["Lock Panels:"], nil)
+        controls.lockPanels = Widgets.CreateCheckbox(lockRow, L["On"], function(checked)
+            ns.PanelLock:SetAll(checked)
+        end, ns.PanelLock.AllLocked())
+        controls.lockPanels:SetPoint("TOPLEFT", CONTROL_X, -2)
+    end
+
     -- Every panel that stays on screen can let the world show through, all
     -- in one place (the owner, 2026-10-17). The glass comes back while the
     -- mouse is on a panel. The saved keys keep their see-through names.
@@ -2248,6 +2256,7 @@ function SettingsUI:Refresh()
         controls.oneWindow:SetChecked(One ~= nil and One.On() == true)
     end
     if controls.snapPanels then controls.snapPanels:SetChecked(not ns.PanelSnap or ns.PanelSnap:IsOn()) end
+    if controls.lockPanels and ns.PanelLock then controls.lockPanels:SetChecked(ns.PanelLock.AllLocked()) end
 
     local usable = ns.Harvest:Capabilities().usable
 

@@ -79,6 +79,7 @@ Logic\GrindGather.lua
 Logic\CampWorth.lua
 Logic\GatherToCap.lua
 Logic\GatherRoute.lua
+Logic\Lockboxes.lua
 Logic\Share.lua
 Logic\Transfer.lua
 Logic\GuildShare.lua
@@ -122,6 +123,7 @@ UI\SessionTimer.lua
 UI\KillGoal.lua
 UI\Grinding.lua
 UI\GatherToCap.lua
+UI\LockboxView.lua
 UI\ZoneBoard.lua
 UI\ZoneBoardFX.lua
 UI\ZoneBoardTarget.lua

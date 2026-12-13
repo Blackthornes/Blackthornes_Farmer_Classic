@@ -314,6 +314,7 @@ function Harvest:Corpse()
     end
 
     local name, level, guid, unit = self:FindCorpse()
+    if name and guid then name = self:OneName(Harvest.NpcID(guid), name) end
     if reading then reading.corpse = { name, level, guid, unit } end
     return name, level, guid, unit
 end
@@ -487,7 +488,8 @@ end
 --- Is the open loot window a pocket you picked? True after your own Pick
 --- Pocket, or when the mob it names is still alive (a client whose cast
 --- was not heard). A window from an item in the bags never is. Second: the
---- mob's name, when the client gives it.
+--- mob's name, when the client gives it. Third: its mob ID, when the
+--- client lets it be read (Logic/Lockboxes.lua keeps pockets by it).
 -- It is no kill, but the coin and items are yours, so the session's loot
 -- and gold take them (2026-10-18: a rogue's pocket coin went uncounted).
 function Harvest:PocketLoot()
@@ -516,11 +518,16 @@ function Harvest:PocketLoot()
             local ok, guid = pcall(UnitGUID, unit)
             if ok and Readable(guid) == living then
                 local name = NameOf(unit)
-                if name then return true, name end
+                if name then return true, self:KeptName(Harvest.NpcID(living), name), Harvest.NpcID(living) end
             end
         end
     end
-    return true, NameOf("target")
+    local name, guid = NameOf("target"), nil
+    if name and UnitGUID then
+        local ok, value = pcall(UnitGUID, "target")
+        guid = ok and Readable(value) or nil
+    end
+    return true, self:KeptName(Harvest.NpcID(guid), name), Harvest.NpcID(living or guid)
 end
 
 --- The mob ID in a creature's guid ("Creature-0-4621-389-76516-11320-..."
@@ -1053,42 +1060,7 @@ function Harvest:NameUnnamed()
     end
 
     for _, move in ipairs(moves) do
-        local old = move.record
-        local key = RecordKey(move.name, old.zone, old.location)
-        local into = self.records[key]
-        self.records[move.key] = nil
-        local twice, spec = MoveCredit("h", move.key, key)
-
-        if not into then
-            old.mob = move.name
-            self.records[key] = old
-            UndoTwice(old, twice, spec)
-        else
-            into.corpses = (into.corpses or 0) + (old.corpses or 0)
-            into.npc = into.npc or old.npc
-            into.coords = into.coords or old.coords
-            if old.minLevel then into.minLevel = math.min(into.minLevel or old.minLevel, old.minLevel) end
-            if old.maxLevel then into.maxLevel = math.max(into.maxLevel or old.maxLevel, old.maxLevel) end
-            for itemName, entry in pairs(old.items or {}) do
-                local have = into.items[itemName]
-                if have then
-                    have.corpses = (have.corpses or 0) + (entry.corpses or 0)
-                    have.count = (have.count or 0) + (entry.count or 0)
-                    have.id = have.id or entry.id
-                else
-                    into.items[itemName] = entry
-                end
-            end
-            -- Corpses skinned with a Legacy perk stay noted as such.
-            if type(old.boosted) == "table" then
-                local rank = math.max(tonumber(type(into.boosted) == "table" and into.boosted.rank) or 0,
-                    tonumber(old.boosted.rank) or 0)
-                if type(into.boosted) ~= "table" then into.boosted = {} end
-                AddCounts(into.boosted, old.boosted)
-                into.boosted.rank = rank > 0 and rank or nil
-            end
-            UndoTwice(into, twice, spec)
-        end
+        self:MoveRecord(move.key, move.record, move.name)
     end
 
     local tracker = type(ns.db) == "table" and type(ns.db.tracker) == "table" and ns.db.tracker.mobs
@@ -1100,18 +1072,278 @@ function Harvest:NameUnnamed()
             if name and type(tally) == "table" then renames[#renames + 1] = { mob = mob, name = name } end
         end
         for _, rename in ipairs(renames) do
-            local tally = tracker[rename.mob]
-            tracker[rename.mob] = nil
-            local twice, spec = MoveCredit("k", rename.mob, rename.name)
-            if type(tracker[rename.name]) == "table" then
-                -- A tally from before coin was counted over kills is set
-                -- aside first, or its old coin was split over the new kills.
-                if ns.Tracker and tally.coinKills ~= nil then pcall(ns.Tracker.GetMob, ns.Tracker, rename.name) end
-                AddCounts(tracker[rename.name], tally)
-            else
-                tracker[rename.name] = tally
+            Harvest.MoveTally(tracker, rename.mob, rename.name)
+        end
+    end
+end
+
+--- Moves the record kept under `key` to mob `name`, adding it to a record
+--- of that name in the same place if there is one. Nothing is dropped.
+function Harvest:MoveRecord(key, old, name)
+    local newKey = RecordKey(name, old.zone, old.location)
+    if newKey == key then return end
+    local into = self.records[newKey]
+    self.records[key] = nil
+    local twice, spec = MoveCredit("h", key, newKey)
+
+    if not into then
+        old.mob = name
+        self.records[newKey] = old
+        UndoTwice(old, twice, spec)
+        return
+    end
+
+    into.corpses = (into.corpses or 0) + (old.corpses or 0)
+    into.npc = into.npc or old.npc
+    into.coords = into.coords or old.coords
+    if old.minLevel then into.minLevel = math.min(into.minLevel or old.minLevel, old.minLevel) end
+    if old.maxLevel then into.maxLevel = math.max(into.maxLevel or old.maxLevel, old.maxLevel) end
+    for itemName, entry in pairs(old.items or {}) do
+        local have = into.items[itemName]
+        if have then
+            have.corpses = (have.corpses or 0) + (entry.corpses or 0)
+            have.count = (have.count or 0) + (entry.count or 0)
+            have.id = have.id or entry.id
+        else
+            into.items[itemName] = entry
+        end
+    end
+    -- Corpses skinned with a Legacy perk stay noted as such.
+    if type(old.boosted) == "table" then
+        local rank = math.max(tonumber(type(into.boosted) == "table" and into.boosted.rank) or 0,
+            tonumber(old.boosted.rank) or 0)
+        if type(into.boosted) ~= "table" then into.boosted = {} end
+        AddCounts(into.boosted, old.boosted)
+        into.boosted.rank = rank > 0 and rank or nil
+    end
+    UndoTwice(into, twice, spec)
+end
+
+--- Moves the kill tally kept under mob `from` to mob `to`, adding it to
+--- that one's if there is one.
+function Harvest.MoveTally(tracker, from, to)
+    local tally = tracker[from]
+    if from == to or type(tally) ~= "table" then return end
+    tracker[from] = nil
+    local twice, spec = MoveCredit("k", from, to)
+    if type(tracker[to]) == "table" then
+        -- A tally from before coin was counted over kills is set
+        -- aside first, or its old coin was split over the new kills.
+        if ns.Tracker and tally.coinKills ~= nil then pcall(ns.Tracker.GetMob, ns.Tracker, to) end
+        AddCounts(tracker[to], tally)
+    else
+        tracker[to] = tally
+    end
+    UndoTwice(tracker[to], twice, spec)
+end
+
+--------------------------------------------------------------------------------
+-- One name per mob ID (2026-12-09)
+--
+-- A German client (and others with gendered words) gives one mob ID two
+-- names: "Defias-Schurke" and "Defias-Schurkin" are the same mob. Kept
+-- by name, they made two lines whose kills and loot never added up. So on
+-- a client that is not English, every corpse whose ID is known is kept
+-- under the first name that ID was kept under (`npcOneName[locale][id]`,
+-- never rename), and at login a mob already split is put back together
+-- (OneNamePerMob). An English client names each ID once and runs as before.
+-- The table is per language, so a player who changes the client's
+-- language keeps that language's names.
+--
+-- A live mob's name is read the same way (2026-12-10: the tooltip said
+-- "Kills: 0/20" over the second name, and a kill goal set on it never
+-- counted): KeptName by its ID wherever the client names a live mob, and
+-- KeptNameOf by name alone where no ID comes with it (a goal's mob, the XP
+-- line). The other names an ID was seen under are kept beside its one name
+-- (`npcOtherNames[locale][id][name] = true`, never rename), so a goal on
+-- one of them counts and the Zone Board's click to target tries them too.
+--------------------------------------------------------------------------------
+
+-- The per-language table `key` of the save; made when `make`, else nil
+-- until it exists. Nil on an English client.
+local function ByLocale(key, make)
+    local Util = ns.Util
+    if not (Util and Util.EnglishClient) or Util.EnglishClient() then return nil end
+    local db = ns.db
+    if type(db) ~= "table" then return nil end
+    local ok, locale = pcall(GetLocale)
+    if not ok or type(locale) ~= "string" then return nil end
+    if type(db[key]) ~= "table" then
+        if not make then return nil end
+        db[key] = {}
+    end
+    if type(db[key][locale]) ~= "table" then
+        if not make then return nil end
+        db[key][locale] = {}
+    end
+    return db[key][locale]
+end
+
+local function OneNames()
+    return ByLocale("npcOneName", true)
+end
+
+-- Other names kept for one ID, at most.
+Harvest.OTHER_NAMES = 4
+
+--- Notes `name` as another name of mob `npcID`.
+local function NoteOther(npcID, name)
+    if type(npcID) ~= "number" or type(name) ~= "string" or name == "" then return end
+    local others = ByLocale("npcOtherNames", true)
+    if not others then return end
+    local set = others[npcID]
+    if type(set) ~= "table" then
+        set = {}
+        others[npcID] = set
+    end
+    if set[name] then return end
+    local count = 0
+    for _ in pairs(set) do count = count + 1 end
+    if count < Harvest.OTHER_NAMES then set[name] = true end
+end
+
+-- The English name the shipped data gives an ID: kept from an English
+-- client, or standing in where the game names nothing (a dungeon). It is
+-- left as it is, never moved or taken as the ID's one name.
+local function DataName(npcID, name)
+    local forever, shipped = ns.FOREVER_NPC_NAMES, ns.NPC_NAMES
+    return type(forever) == "table" and forever[npcID] == name
+        or type(shipped) == "table" and shipped[npcID] == name
+end
+
+--- The name a corpse of mob `npcID`, called `name` by the client, is kept
+--- under: the one its ID was kept under before, else `name`.
+function Harvest:OneName(npcID, name)
+    if type(npcID) ~= "number" or type(name) ~= "string" or name:match("^Creature #") then return name end
+    if DataName(npcID, name) then return name end
+    local names = OneNames()
+    if not names then return name end
+    local kept = names[npcID]
+    if type(kept) == "string" and kept ~= "" then
+        if kept ~= name then NoteOther(npcID, name) end
+        return kept
+    end
+    names[npcID] = name
+    return name
+end
+
+--- The name a live mob of `npcID`, called `name` by the client, has its
+--- kills under. Only reads: nothing is kept for a mob not looted yet.
+function Harvest:KeptName(npcID, name)
+    if type(npcID) ~= "number" or type(name) ~= "string" or name:match("^Creature #") then return name end
+    if DataName(npcID, name) then return name end
+    local names = ByLocale("npcOneName", false)
+    local kept = names and names[npcID]
+    if type(kept) == "string" and kept ~= "" then return kept end
+    return name
+end
+
+--- The name `name` has its kills under, by name alone (any capitals): the
+--- kept name of the mob it is another name of. A name another mob keeps as
+--- its own, or one two mobs share as another name, stays as it is.
+function Harvest:KeptNameOf(name)
+    if type(name) ~= "string" or name == "" then return name end
+    local names, others = ByLocale("npcOneName", false), ByLocale("npcOtherNames", false)
+    if not (names and others) then return name end
+    local lower, found = name:lower(), nil
+    for npcID, set in pairs(others) do
+        if type(set) == "table" then
+            for other in pairs(set) do
+                if type(other) == "string" and other:lower() == lower then
+                    local kept = names[npcID]
+                    if type(kept) == "string" and kept ~= "" then
+                        if found and found ~= kept then return name end
+                        found = kept
+                    end
+                end
             end
-            UndoTwice(tracker[rename.name], twice, spec)
+        end
+    end
+    if not found then return name end
+    for _, kept in pairs(names) do
+        if type(kept) == "string" and kept:lower() == lower then return name end
+    end
+    return found
+end
+
+--- The other names mobs kept as `kept` were seen under, sorted.
+function Harvest:OtherNamesOf(kept)
+    local list = {}
+    if type(kept) ~= "string" or kept == "" then return list end
+    local names, others = ByLocale("npcOneName", false), ByLocale("npcOtherNames", false)
+    if not (names and others) then return list end
+    local seen = { [kept] = true }
+    for npcID, set in pairs(others) do
+        if names[npcID] == kept and type(set) == "table" then
+            for name in pairs(set) do
+                if type(name) == "string" and not seen[name] then
+                    seen[name] = true
+                    list[#list + 1] = name
+                end
+            end
+        end
+    end
+    table.sort(list)
+    return list
+end
+
+--- Puts each mob ID kept under two names back under one, in the drop
+--- records and the kill tally. The name with the most kills wins, unless
+--- one is already kept for the ID. A name two IDs share is left alone and
+--- never taken, since its kills can't be told apart. Nothing is dropped.
+function Harvest:OneNamePerMob()
+    local names = OneNames()
+    if not names then return end
+    local tracker = type(ns.db.tracker) == "table" and type(ns.db.tracker.mobs) == "table"
+        and ns.db.tracker.mobs or {}
+
+    -- Each ID's names, and each name's IDs, from the drop records.
+    local byID, idsOf = {}, {}
+    for _, record in pairs(self.records) do
+        local npcID = type(record) == "table" and tonumber(record.npc)
+        local mob = npcID and record.mob
+        if type(mob) == "string" and not mob:match("^Creature #") and not DataName(npcID, mob) then
+            byID[npcID] = byID[npcID] or {}
+            byID[npcID][mob] = true
+            idsOf[mob] = idsOf[mob] or {}
+            idsOf[mob][npcID] = true
+        end
+    end
+    local function OneID(mob)
+        local count = 0
+        for _ in pairs(idsOf[mob] or {}) do count = count + 1 end
+        return count == 1
+    end
+    local function Kills(mob)
+        local tally = tracker[mob]
+        if type(tally) == "table" then return tonumber(tally.kills) or 0 end
+        return 0
+    end
+
+    for npcID, mobs in pairs(byID) do
+        local list = {}
+        for mob in pairs(mobs) do list[#list + 1] = mob end
+        local keep = names[npcID]
+        if type(keep) ~= "string" or keep == "" then
+            -- A name only this ID has comes first, then the most kills.
+            table.sort(list, function(x, y)
+                if OneID(x) ~= OneID(y) then return OneID(x) end
+                if Kills(x) ~= Kills(y) then return Kills(x) > Kills(y) end
+                return x < y
+            end)
+            keep = list[1]
+            names[npcID] = keep
+        end
+        for _, mob in ipairs(list) do
+            if mob ~= keep and OneID(mob) and OneID(keep) then
+                local moves = {}
+                for key, record in pairs(self.records) do
+                    if type(record) == "table" and record.mob == mob then moves[#moves + 1] = { key, record } end
+                end
+                for _, move in ipairs(moves) do self:MoveRecord(move[1], move[2], keep) end
+                Harvest.MoveTally(tracker, mob, keep)
+                NoteOther(npcID, mob)
+            end
         end
     end
 end
@@ -2032,6 +2264,9 @@ function Harvest:Restore()
 
     -- Dungeon mobs kept as "Creature #ID" get their names where now known.
     self:NameUnnamed()
+    -- One mob ID kept under two names (a German client's "Schurke" and
+    -- "Schurkin") is put back under one.
+    self:OneNamePerMob()
 
     -- Left behind by the version that worked around the client bug. Nothing
     -- reads it any more.

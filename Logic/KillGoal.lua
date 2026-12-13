@@ -194,7 +194,14 @@ end
 --- Does this goal count `mobName`?
 function KillGoal.Counts(goal, mobName)
     if not goal.mob then return true end
-    return type(mobName) == "string" and mobName:lower() == goal.mob:lower()
+    if type(mobName) ~= "string" then return false end
+    local got = mobName:lower()
+    if got == goal.mob:lower() then return true end
+    -- A goal set on a mob's other name (a German "Defias-Schurkin") counts
+    -- the name its kills are kept under.
+    local Harvest = ns.Harvest
+    local kept = Harvest and Harvest.KeptNameOf and Harvest:KeptNameOf(goal.mob)
+    return type(kept) == "string" and kept:lower() == got
 end
 
 --- Your share of a group's coin (from Tracker:OnMoneyChat), for the goal

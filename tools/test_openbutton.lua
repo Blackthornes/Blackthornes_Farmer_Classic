@@ -14,8 +14,10 @@
 local env = dofile(lfs_cwd .. "/tools/testenv.lua")
 local suite = env.NewSuite("openbutton")
 
--- The secure button records its attributes, scripts and parent.
-local realCreate = _G.CreateFrame
+-- The secure button records its attributes, scripts and parent. The fake
+-- game's CreateFrame is read after env.Load makes it, so the suite runs the
+-- same alone or after another.
+local realCreate
 local function Create(kind, name, parent, template)
     local frame = realCreate(kind, name, parent, template)
     if name == "BlackthornesFarmerOpen" then
@@ -31,6 +33,7 @@ local function Create(kind, name, parent, template)
 end
 
 local ns = env.Load({ ui = true })
+realCreate = _G.CreateFrame
 _G.CreateFrame = Create
 
 local function Link(item)
@@ -320,6 +323,49 @@ Open.tried = {}
 Open.last = nil
 Fire("LOOT_CLOSED")
 suite.check("a refused call after it worked is only a strike", ns.db.openTest.result == "works")
+_G.C_Container.UseContainerItem = realUse
+
+-- Automatically opens what is already in the bags, with no loot window
+-- first (a bug: it waited for the next loot window to close, so picking it
+-- with clams in the bags opened nothing).
+ns.db.openTest = { result = "works" }
+Open:SetAuto(false)
+Open.tried, Open.last, Open.lootOpen, Open.waitBags = {}, nil, false, nil
+bag[1] = { id = 7973, name = "Big-mouth Clam", count = 9, loot = true }
+_G.C_Container.UseContainerItem = function(b, slot)
+    used[#used + 1] = b .. ":" .. slot
+    bag[slot].count = bag[slot].count - 1
+end
+used = {}
+Open:SetAuto(true)
+suite.check("picking Automatically opens a clam already in the bags", used[1] == "0:1", tostring(used[1]))
+suite.check("and the button still shows", Open:Enabled() and button:IsShown())
+Open.last, Open.lootOpen = nil, false
+used = {}
+Fire("BAG_UPDATE_DELAYED")
+suite.check("a clam in the bags opens with no loot window first", used[1] == "0:1", tostring(used[1]))
+Open.last = nil
+used = {}
+_G.InCombatLockdown = function() return true end
+Fire("BAG_UPDATE_DELAYED")
+suite.check("not in a fight", #used == 0)
+_G.InCombatLockdown = nil
+Fire("PLAYER_REGEN_ENABLED")
+suite.check("and it opens when the fight ends", used[1] == "0:1", tostring(used[1]))
+Open.last = nil
+used = {}
+Open.lootOpen = true
+Fire("BAG_UPDATE_DELAYED")
+suite.check("never while a loot window is open", #used == 0)
+Open.lootOpen = false
+ns.db.openTest = { result = "blocked" }
+Open:SetAuto(true)
+suite.check("picking Automatically again checks once more", Open:TestResult() ~= "blocked")
+Open.last = nil
+Open:SetAuto(false)
+used = {}
+Fire("BAG_UPDATE_DELAYED")
+suite.check("Button alone opens nothing by itself", #used == 0)
 _G.C_Container.UseContainerItem = realUse
 
 -- Leave nothing behind for the next suite.

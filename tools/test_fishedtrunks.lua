@@ -26,17 +26,7 @@ local SLOTS = {
 }
 _G.C_Container = {
     GetContainerItemInfo = function(_, slot) return SLOTS[slot] end,
-    UseContainerItem = function() end,
 }
-_G.hooksecurefunc = function(target, name, fn)
-    if type(target) == "string" then target, name, fn = _G, target, name end
-    local original = target[name]
-    target[name] = function(...)
-        local result = original(...)
-        fn(...)
-        return result
-    end
-end
 
 -- The trunk sells for 1c, the gem is worth 500c, the fish 2c.
 local VENDOR = { [21150] = 1, [6358] = 2 }
@@ -54,6 +44,13 @@ ns.Gathering:OnEnable()
 Containers:OnEnable()
 
 local fire = ns.eventFrame:GetScript("OnEvent")
+
+--- An item used from the bags: the game locks it until its window closes.
+local function Use(slot)
+    SLOTS[slot].isLocked = true
+    fire(ns.eventFrame, "ITEM_LOCK_CHANGED", 0, slot)
+    SLOTS[slot].isLocked = nil
+end
 
 env.world.zone, env.world.subZone = "Stranglethorn Vale", "The Savage Coast"
 local SPOT = Fishing.SpotKey("Stranglethorn Vale", "The Savage Coast", nil)
@@ -80,7 +77,7 @@ end
 --- The trunk opened from the bags. `stillFishing`: the client keeps calling
 --- the window fishing loot.
 local function OpenTrunk(stillFishing)
-    C_Container.UseContainerItem(0, 1)
+    Use(1)
     env.world.fishing = stillFishing and true or false
     env.world.loot = { GEM }
     Sources("Item-4620-0-40000000ABCD")

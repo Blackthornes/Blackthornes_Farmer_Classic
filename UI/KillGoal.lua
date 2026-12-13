@@ -98,17 +98,19 @@ local function OpenItemSearch()
     if UI.searchBox then UI.searchBox:SetFocus() end
 end
 
---- The mob you have targeted, if you could attack it.
+--- The mob you have targeted, if you could attack it, by the name its
+--- kills are kept under (a mob's other name reads as its kept one).
 local function TargetMob()
     if type(UnitExists) ~= "function" or type(UnitName) ~= "function" then return nil end
-    local ok, name = pcall(function()
+    local ok, name, guid = pcall(function()
         if not UnitExists("target") then return nil end
         if type(UnitIsPlayer) == "function" and UnitIsPlayer("target") then return nil end
         if type(UnitCanAttack) == "function" and not UnitCanAttack("player", "target") then return nil end
-        return UnitName("target")
+        return UnitName("target"), type(UnitGUID) == "function" and UnitGUID("target") or nil
     end)
     if not ok then return nil end
-    return ns.Harvest.Readable(name)
+    local Harvest = ns.Harvest
+    return Harvest:KeptName(Harvest.NpcID(Harvest.Readable(guid)), Harvest.Readable(name))
 end
 
 --- Which Mobs' choices: nil for any mob first, then mob names.

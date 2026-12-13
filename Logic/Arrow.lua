@@ -8,7 +8,8 @@
 --   * A spot you gathered the item at yourself (the map markers' spots,
 --     Logic/Gathering.lua), nearest first. Exact to a few yards. One you
 --     picked in the last few minutes goes to the back: it has not grown
---     back yet.
+--     back yet. So does one you walked up to in that time, gathered or not:
+--     its node may not be there yet, so the arrow moves on to the next.
 --   * A place the data has a spot for (a mob's coordinates from Forever
 --     loot), nearest first.
 --   * A zone the data names with no spot in it: the arrow points at the
@@ -53,6 +54,18 @@ local MAX_TARGETS = 10
 -- Pointing and distance are redone every frame the dial draws.
 Arrow.REFRESH = 2
 
+-- A node spot you came within ARRIVED_NODE of counts as checked this long
+-- (seconds), gathered or not, so the arrow goes on to the next one and not
+-- back (the owner, 2026-10-24: sometimes the node isn't there yet).
+Arrow.CHECKED = RESTING
+
+-- How often the node spots in the list are measured for being reached,
+-- seconds. Passing by one on the way to another checks it too.
+Arrow.SWEEP = 0.5
+
+-- Node spots reached, for this session only: [Arrow.Key] = Gathering.Clock().
+Arrow.checked = {}
+
 Arrow.ARRIVED_NODE = ARRIVED_NODE
 Arrow.ARRIVED_MOB = ARRIVED_MOB
 Arrow.RESTING = RESTING
@@ -92,10 +105,20 @@ local function ClearMarker(arrow)
     end
 end
 
-function Arrow:SetOn(on)
+--- The arrow left a Zone Board hunt: the player put it away, or it follows
+--- something else now. The hunt ends, so its mob's 20th kill never turns the
+--- arrow on again or takes it back.
+local function EndHunt()
+    local board = ns.ZoneBoard
+    if board and board.hunt and board.StopHunt then pcall(board.StopHunt, board) end
+end
+
+--- `arrived` (off only): it put itself away on arrival, so a new goal may
+--- turn it on again; the player putting it away stops that.
+function Arrow:SetOn(on, arrived)
     ns.db.arrowShown = on and true or false
     -- The player put it away: a new goal never turns it on again.
-    if not on then ns.db.arrowTurnedOff = true end
+    if not on and not arrived then ns.db.arrowTurnedOff = true end
     if not on then
         -- Put away: it cancels what it was tracking, the picked spot, zone
         -- or Grind camp and which goal to follow, and the map marker laid
@@ -106,6 +129,8 @@ function Arrow:SetOn(on)
             if okOwner and owner then ns.db.arrowFollow[owner] = nil end
         end
         ClearMarker(self)
+        -- Put away by the player, not on arrival: a Zone Board hunt ends too.
+        if not arrived then EndHunt() end
     end
     -- Turned on, it goes over any other Blackthornes arrow (UI/Arrow.lua).
     if on and ns.ArrowUI and ns.ArrowUI.Claim then ns.ArrowUI:Claim() end
@@ -163,6 +188,7 @@ function Arrow:Follow(item)
 
     self:FollowStore()[ns.Goals:Owner() or "?"] = goal.item
     self.grind = nil
+    EndHunt()
     if ns.ArrowUI and ns.ArrowUI.Claim then ns.ArrowUI:Claim() end
     self.pinned = nil
     self.pinnedZone = nil
@@ -230,6 +256,8 @@ function Arrow:Grind(camp)
     self.grind = camp
     self.pinned, self.choice, self.index = nil, nil, 1
     self.pinnedZone = nil
+    -- A camp that is not the Zone Board's own takes the arrow from its hunt.
+    if not camp.zoneBoard then EndHunt() end
     if ns.ArrowUI and ns.ArrowUI.Claim then ns.ArrowUI:Claim() end
     if not Arrow.IsOn() then
         self:SetOn(true)
@@ -253,7 +281,11 @@ function Arrow:Following()
     local camp = self.grind
     if camp then
         local zone = ns.Spots.Show(camp.zone)
-        return { item = ("%s, %s"):format(zone, camp.label or zone), grind = camp }
+        local label = camp.label
+        -- A camp with no place of its own inside the zone is labelled with
+        -- the zone: named once, never "Westfall, Westfall".
+        if label == nil or label == zone or label == camp.zone then return { item = zone, grind = camp } end
+        return { item = ("%s, %s"):format(zone, label), grind = camp }
     end
     return self:Goal()
 end
@@ -265,7 +297,7 @@ function Arrow:GrindTargets(camp, here)
 
     for rank, mob in ipairs(camp.mobs or {}) do
         local target, group = self:SpotTarget({
-            name = mob.name, zone = mob.zone, location = mob.location, kind = "mob",
+            name = mob.name, zone = mob.zone, location = mob.location, kind = mob.kind or "mob",
             coords = mob.coords, minLevel = mob.minLevel, maxLevel = mob.maxLevel,
             forever = mob.forever,
         }, here, rank)
@@ -279,7 +311,13 @@ function Arrow:GrindTargets(camp, here)
         end
     end
 
-    table.sort(exact, function(a, b) return a.yards < b.yards end)
+    -- Nearest first, with a node spot you just checked after the rest.
+    local now = ns.Gathering.Clock() or 0
+    for _, target in ipairs(exact) do target.checked = self:WasChecked(target, now) end
+    table.sort(exact, function(a, b)
+        if (a.checked and true or false) ~= (b.checked and true or false) then return not a.checked end
+        return a.yards < b.yards
+    end)
 
     local list = {}
     for _, group in ipairs({ exact, areas, far }) do
@@ -324,6 +362,54 @@ end
 function Arrow.Key(target)
     return ("%s|%s|%s|%s|%s"):format(target.name or "?", target.zone or "?",
         tostring(target.map), tostring(target.x), tostring(target.y))
+end
+
+--- True while the node spot `target` was reached in the last Arrow.CHECKED
+--- seconds. An older note is let go.
+function Arrow:WasChecked(target, now)
+    if not NODE_KINDS[target.kind or ""] then return nil end
+    local key = Arrow.Key(target)
+    local at = Arrow.checked[key]
+    if not at then return nil end
+    if now - at < Arrow.CHECKED and now >= at then return true end
+    Arrow.checked[key] = nil
+    return nil
+end
+
+--- Note every node spot in the list you stand within ARRIVED_NODE of as
+--- checked. One you had picked with a right-click, or from the Where?
+--- panel, is let go, so the nearest one left comes next. True when one was
+--- newly checked.
+function Arrow:NoteArrivals(here, now)
+    local any = false
+    for _, target in ipairs(self.targets or {}) do
+        if target.exact and NODE_KINDS[target.kind or ""] then
+            local north, west = Arrow.Offset(here, target.map, target.x, target.y)
+            if north and Arrow.Measure(north, west) <= ARRIVED_NODE then
+                local key = Arrow.Key(target)
+                if not self:WasChecked(target, now) then any = true end
+                Arrow.checked[key] = now
+                if self.choice == key then self.choice = nil end
+                if self.pinned and self.pinned.name == target.name and self.pinned.zone == target.zone then
+                    self.pinned = nil
+                end
+            end
+        end
+    end
+    return any
+end
+
+--- The pill showed "You're there" a moment at `target` (UI/Arrow.lua).
+--- A node spot is one stop of a walk: the list is worked out again, so the
+--- next spot comes up, and false. Anywhere else the arrow puts itself away
+--- as its close gem does, the goals kept (the owner, 2026-12-05), and true.
+function Arrow:Arrived(target)
+    if type(target) == "table" and NODE_KINDS[target.kind or ""] then
+        self.listedAt = nil
+        return false
+    end
+    self:SetOn(false, true)
+    return true
 end
 
 --- Something the arrow shows changed: work it out again on the next draw.
@@ -625,6 +711,7 @@ function Arrow:Targets(item, here)
         }
         local last = target.last
         target.resting = last and now - last < RESTING and now - last >= 0 or nil
+        target.checked = self:WasChecked(target, now)
         local north, west
         if kept.continent and here and here.continent then
             if kept.continent == here.continent then
@@ -657,14 +744,17 @@ function Arrow:Targets(item, here)
     for rank, spot in ipairs(ranked) do
         local target, group = self:SpotTarget(spot, here, rank)
         if not (group == "exact" and Mine(target)) then
+            if group == "exact" then target.checked = self:WasChecked(target, now) end
             local into = group == "exact" and exact or group == "area" and areas or far
             into[#into + 1] = target
         end
     end
 
-    -- Nearest first, with a spot that has not grown back after the rest.
+    -- Nearest first, with a spot that has not grown back, or that you just
+    -- checked, after the rest.
+    local function Later(target) return (target.resting or target.checked) and true or false end
     table.sort(exact, function(a, b)
-        if (a.resting and true or false) ~= (b.resting and true or false) then return not a.resting end
+        if Later(a) ~= Later(b) then return not Later(a) end
         return a.yards < b.yards
     end)
 
@@ -819,6 +909,13 @@ function Arrow:State(clock)
     if not here then
         state.mode = "blind"
         return state
+    end
+
+    -- Node spots you reached, or passed on the way to another, are checked:
+    -- the next list puts them after the rest.
+    if not self.sweptAt or clock - self.sweptAt >= Arrow.SWEEP or clock < self.sweptAt then
+        self.sweptAt = clock
+        self:NoteArrivals(here, ns.Gathering.Clock() or 0)
     end
 
     local targets = self.targets or {}
