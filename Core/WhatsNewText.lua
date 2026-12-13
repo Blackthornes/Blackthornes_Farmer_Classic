@@ -5,6 +5,15 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "0.15.0", lines = {
+        "Rankings has a search box for mobs, zones, levels and drops.",
+        "Lockboxes have their own page on the Grind tab, with chests on the map.",
+        "The gather arrow moves on past spots you already reached.",
+        "Take Me There is on the Rankings right-click menu.",
+        "A lock gem keeps Kills & Loot and the Zone Board in place.",
+        "Clams and sacks already in your bags can be opened.",
+        "Middle-click the minimap button to bring back Kills & Loot.",
+    } },
     { version = "0.14.0", lines = {
         "Kill Time shows how long you take to kill a mob.",
         "Click a mob on the Zone Board to target it.",
@@ -20,8 +29,5 @@ ns.WHATS_NEW = {
         "The Zone Board lists the mobs in the zone you stand in.",
         "Rankings can leave out drops by rarity.",
         "Map markers come in three sizes.",
-    } },
-    { version = "0.11.0", lines = {
-        "The Top 15 window can be dragged anywhere and remembers its place.",
     } },
 }

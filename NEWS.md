@@ -23,6 +23,19 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 0.15.0
+
+- Rankings has a search box for mobs, zones, levels and drops.
+- Lockboxes have their own page on the Grind tab, with chests on the map.
+- The gather arrow moves on past spots you already reached.
+- Take Me There is on the Rankings right-click menu.
+- A lock gem keeps Kills & Loot and the Zone Board in place.
+- Clams and sacks already in your bags can be opened.
+- Middle-click the minimap button to bring back Kills & Loot.
+
+Fixes and changes:
+- Various bug fixes.
+
 ## 0.14.0
 
 - Kill Time shows how long you take to kill a mob.
