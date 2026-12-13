@@ -13,6 +13,7 @@ local check = suite.check
 
 local ns = env.Load({ ui = true })
 ns.db.zoneBoardOpen = true
+ns.db.zoneBoard = true -- Classic: the Zone Board is off unless ticked
 local ZoneBoard, Tracker, Arrow = ns.ZoneBoard, ns.Tracker, ns.Arrow
 
 _G.C_Item = { GetItemInfo = function() return "item", nil, 1, 1, 1, "", "", 1, "", "", 0 end }
