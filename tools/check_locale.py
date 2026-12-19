@@ -31,7 +31,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SKIP = {"tools", "Probe", "Locale", ".git", ".github", "docs", "Libs", "libs"}
 
 STRING = r'"((?:[^"\\\n]|\\.)*)"'
-USE = re.compile(r'(?<![\w.])L(?:\[\s*' + STRING + r'\s*\]|\.Format\(\s*' + STRING + r')')
+USE = re.compile(r'(?<![\w.])(?:ns\.)?L(?:\[\s*' + STRING + r'\s*\]|\.Format\(\s*' + STRING + r')')
 LINE = re.compile(r'^\s*L\[\s*' + STRING + r'\s*\]\s*=', re.M)
 
 

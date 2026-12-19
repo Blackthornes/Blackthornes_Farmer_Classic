@@ -210,6 +210,7 @@ suite.check("grind camps on the German map", #ns.GrindPins:CampsOn("Wald von Elw
 
 -- Creature types are kept in English.
 _G.UnitCreatureType = function() return "Wildtier" end
+_G.UnitCanAttack = function() return true end
 ns.Grinding:Learn("target", "Prowler")
 suite.check("Wildtier is kept as Beast", ns.Grinding:Store()["Prowler"] == "Beast", ns.Grinding:Store()["Prowler"])
 suite.check("Beast has its chip", ns.Grinding.Chip(ns.Grinding.TypeOf("Prowler")) == "Beast")

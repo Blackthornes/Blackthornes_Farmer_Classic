@@ -325,7 +325,7 @@ local function NodeStops(spec, level, here)
     local stops = {}
     for _, step in ipairs(GatherToCap.LADDERS[spec.skill]) do
         local node = step.node
-        if not ns.DB:HidesSource(node) and not ns.DB:IsHiddenItem(step.item) then
+        if not ns.DB:IsHiddenSource(node) and not ns.DB:IsHiddenItem(step.item) then
             -- Where you mapped the most.
             local mine, mineCount
             for key, entry in pairs(own) do
@@ -371,7 +371,7 @@ local function SkinStops()
         local bestCamp, bestMob, bestSkins = nil, nil, -1
         for _, camp in ipairs(ok and camps or {}) do
             for _, mob in ipairs(camp.mobs) do
-                if not ns.DB:HidesSource(mob.name) then
+                if not ns.DB:IsHiddenSource(mob.name) then
                     local entry = ns.GrindGather:Skins(mob.name)
                     local skins = entry and entry.skins or 0
                     if skins > bestSkins then bestCamp, bestMob, bestSkins = camp, mob, skins end

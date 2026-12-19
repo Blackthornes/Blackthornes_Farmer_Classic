@@ -1,6 +1,7 @@
-<!-- Blackthornes Farmer: key bindings, under Options, Key Bindings, AddOns.
+<!-- Blackthornes Farmer: key bindings, under Options, Key Bindings, in the
+     addon's own section (Blackthornes Farmer).
      Names are set in UI/OneKeyFishing.lua. The client loads this file by
      itself; it is not listed in the TOC. -->
 <Bindings>
-    <Binding name="CLICK BlackthornesFarmerFishKey:LeftButton" header="BLACKTHORNESFARMER" category="ADDONS"/>
+    <Binding name="CLICK BlackthornesFarmerFishKey:LeftButton" category="BINDING_CATEGORY_BLACKTHORNESFARMER"/>
 </Bindings>

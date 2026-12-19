@@ -414,12 +414,24 @@ local function Key(name, zone)
     return ((name or "?") .. "|" .. (Spots.English(zone) or "?")):lower()
 end
 
+--- What a kept goal ranking is made from: your zone and level, the spots
+--- you gathered, the loot recorded and the hide list. The goal arrow and
+--- the goal card's line keep their answer on it.
+function Spots.Stamp(player)
+    local Gathering, Harvest = ns.Gathering, ns.Harvest
+    return table.concat({ tostring(player and player.zone), tostring(player and player.level),
+        tostring(Gathering and Gathering.spotsVersion or 0), tostring(Harvest and Harvest.changes or 0),
+        tostring(ns.DB.hiddenVersion or 0) }, "|")
+end
+
 --- Every place known for `item`: the database's, merged with what you have
---- recorded yourself.
+--- recorded yourself. A mob, node or clam on the hide list is left out, as
+--- the search leaves it out.
 function Spots:Candidates(itemName)
     local list, byKey = {}, {}
 
     local function Add(spot)
+        if type(spot.name) == "string" and ns.DB:IsHiddenSource(spot.name) then return end
         local key = Key(spot.name, spot.zone)
         local existing = byKey[key]
         if existing then

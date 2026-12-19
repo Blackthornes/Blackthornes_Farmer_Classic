@@ -370,7 +370,8 @@ want, records) through hooks on the partner state (`sections`, `store`,
   "The UI should be all about the player"): no tag, no note; only Settings
   and `/farm share` name it. Turned off, the rows leave and the data stays.
 - Safety: records must pass `GuildShare.Plausible`, at most `MAX_GUILDMATES`
-  (20) are kept, the other account named in Settings is left to account
+  (20) are kept (past it the ledger heard from longest ago goes, its drops
+  kept, `Share.MakeRoom`, 2026-12-19 from Forever), the other account named in Settings is left to account
   sharing, and `/farm share guild forget confirm` deletes `guildDrops` and
   `guildIn` and turns it off; there is no Settings button for it, since
   Settings never deletes data.
@@ -420,7 +421,8 @@ never asks for anything) and `takeOnly` (the receiver never says what it
 has), so nothing comes back to the player. Only the sender's own "h"
 records go, checked by `GuildShare.Plausible`, kept apart on the receiver
 in `sharedDrops` with ledgers by Farmer id in `sharedIn` (never rename
-either; at most `MAX_SENDERS`); they never join the receiver's own counts
+either; at most `MAX_SENDERS`, past it the one heard from longest ago
+goes, its drops kept, `Share.MakeRoom`); they never join the receiver's own counts
 or show in the windows. One sender is synced at a time, each at most every
 half hour, and a chat line says "Got drops for N mobs from NAME."
 Each finished share is kept on the receiving account in `sharedLog`
@@ -650,6 +652,10 @@ under FISHING on the Loot page (`oneKeyFishing`, off unless ticked); turned
 on with no key set, chat says where to set one. The binding's name has its
 own locale key, `Fish (key binding)` (the verb), apart from the Grind
 tab's "Fish". Never rename `oneKeyFishing` or `oneKeyFishingInteract`.
+The key sits in the addon's own section of the Key Bindings page: `category="BINDING_CATEGORY_BLACKTHORNESFARMER"` with no `header` (a header line
+draws as a blank row), and `_G.BINDING_CATEGORY_BLACKTHORNESFARMER` is the addon's
+name (Forever's `cda5e22`, the same in all five addons). A new key takes the same
+category. Tested in `tools/test_keysections.lua`.
 Tested in `tools/test_onekeyfishing.lua`. Not yet seen in game.
 
 `/farm fishing check` (typed only, the owner asked how to test a "PULL!"
@@ -1085,6 +1091,14 @@ hidden`, Settings > Loot, `hiddenScale`) lists them with Show again;
 mobs (`Tracker:SessionMobs`) and the Loot tab (`TrackerUI:SessionItems`)
 leave hidden ones out; recorded data is never changed. Tested in
 `tools/test_hidelist.lua`.
+
+The hide list reaches the Gather Route, Gather to cap and a goal's places
+too (2026-12-19, from Forever's `d051b33`): both ask `DB:IsHiddenSource`
+for a node or mob by name, and `DB:HidesSource` answers for a name as well.
+`Spots:Candidates` leaves hidden mobs, nodes and clams out, so a goal's
+Where list, its arrow and its card's line never lead with one; the kept
+answers hang on `Spots.Stamp(player)`, which holds `DB.hiddenVersion`.
+Tested in `tools/test_hidelistreach.lua`.
 
 ## The one window (Classic first)
 

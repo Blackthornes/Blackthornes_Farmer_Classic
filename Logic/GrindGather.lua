@@ -119,14 +119,33 @@ function GrindGather:SkinStore()
     return db.skinLog
 end
 
+--- Corpses skinned this session, by guid. A mark is let go when the guid
+--- walks about again (Harvest:Reborn) and after Harvest.OPENED_KEEP, as
+--- opened corpses are. Session only, nothing saved.
+GrindGather.skinned = {}
+
+function GrindGather:SkinAging()
+    if not self.skinAging then
+        self.skinAging = ns.Util.NewAging(ns.Harvest and ns.Harvest.OPENED_KEEP or 1800, function(guid)
+            GrindGather.skinned[guid] = nil
+        end)
+    end
+    return self.skinAging
+end
+
+--- A mob of `guid` is alive again: it can be skinned again.
+function GrindGather:Reborn(guid)
+    if guid then self.skinned[guid] = nil end
+end
+
 --- A skin's loot window on `mob`, from Tracker:OnLoot. Once a corpse.
 function GrindGather:NoteSkin(mob, guid, items, quantities)
     if type(mob) ~= "string" or mob == "" then return end
     if ns.db.harvestPaused then return end
-    self.skinned = self.skinned or {}
     if guid then
         if self.skinned[guid] then return end
         self.skinned[guid] = true
+        self:SkinAging():Add(guid)
         if ns.NodeSparkle and ns.NodeSparkle.Skinned then pcall(ns.NodeSparkle.Skinned, ns.NodeSparkle, guid) end
     end
     -- Where you skinned, for Leather's route.

@@ -606,7 +606,6 @@ local spotTexts = {}
 
 local function SpotText(goal)
     local item = goal.item
-    local Gathering, Harvest = ns.Gathering, ns.Harvest
     local player = ns.Spots:Player()
     -- The arrow kept to one mob or zone (a saved farm's Zone and Mob): the
     -- line names that place, the same one the arrow and the way there use.
@@ -618,8 +617,7 @@ local function SpotText(goal)
             pinned, pinnedZone = Arrow.pinned, Arrow.pinnedZone
         end
     end
-    local key = table.concat({ tostring(player.zone), tostring(player.level),
-        tostring(Gathering and Gathering.spotsVersion or 0), tostring(Harvest and Harvest.changes or 0),
+    local key = table.concat({ ns.Spots.Stamp(player),
         tostring(pinned and pinned.name), tostring(pinned and pinned.zone), tostring(pinnedZone) }, "|")
     local kept = spotTexts[item]
     if kept and kept.key == key then return kept.text end

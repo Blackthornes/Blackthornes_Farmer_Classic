@@ -125,4 +125,64 @@ Panel:SetEnabled(false)
 suite.check("turned off, the window is its usual height", Bar.frame:GetHeight() == plain)
 suite.check("turned off, the strip hides", not Panel.strip:IsShown())
 
+-- This Spot's Caught: and Total: count the same catch (bug hunt 2026-12-15:
+-- Caught: was every catch ever made there, Total: this session's gold).
+-- Both read the spot over all time, as its list and "Best hour here:" do.
+do
+    local keptWorth, keptCreate = ns.Value.WorthOf, _G.CreateFrame
+    ns.Value.WorthOf = function() return 10 end
+    Panel:SetEnabled(true)
+    for _ = 1, 50 do
+        now = now + 20
+        Fishing:Record("Westfall", "Moonbrook", nil, { FISH }, nil, 20)
+    end
+    Panel:StartOver()
+    now = now + 20
+    Fishing:Record("Westfall", "Moonbrook", nil, { FISH }, nil, 20)
+    _G.CreateFrame = function(...)
+        local made = keptCreate(...)
+        made.CreateAnimationGroup = false
+        made.pulse = false
+        return made
+    end
+    local frame = Panel:Build()
+    _G.CreateFrame = keptCreate
+    frame:Show()
+    Panel.view = "spot"
+    Panel:Draw()
+    local caught = tonumber(frame.tiles[1].value:GetText())
+    local total = frame.tiles[2].value.countValue
+    suite.check("This Spot's Total: is the gold of its Caught:", caught == 51 and total == caught * 10,
+        tostring(caught) .. " caught, " .. tostring(total) .. " copper")
+    Panel.view = "session"
+    Panel:Draw()
+    frame:Hide()
+    ns.Value.WorthOf = keptWorth
+end
+
+-- Time on Pause is not time at the spot: the best hour there is the same
+-- with or without a pause between casts (bug hunt 2026-12-15).
+do
+    local SPOT = "pause-spot"
+    local function Run(pause)
+        Panel:StartOver()
+        ns.db.fishingPanelBest = nil
+        for i = 1, 40 do
+            now = now + 20
+            Panel:NoteSpot(SPOT, 100)
+            if pause and i == 20 then
+                Panel:TogglePause()
+                now = now + 200
+                Panel:TogglePause()
+            end
+        end
+        return Panel:BestAt(SPOT), Panel:Session().spots[SPOT].seconds
+    end
+    local best, seconds = Run(false)
+    local pausedBest, pausedSeconds = Run(true)
+    suite.check("a pause adds no time at the spot", pausedSeconds == seconds, pausedSeconds .. " vs " .. seconds)
+    suite.check("a pause leaves the best hour be", pausedBest == best, tostring(pausedBest) .. " vs " .. tostring(best))
+    Panel:StartOver()
+end
+
 suite.done()

@@ -182,6 +182,35 @@ _G.UnitCreatureType = nil
 Meet("Vale Bandit")
 check("nor a client without the call", Grinding.TypeOf("Vale Bandit") == "Humanoid")
 
+-- A friendly town NPC no data or kill names is not saved: every vendor
+-- walked past grew the save and rebuilt the Grind tab's list in one frame.
+-- Types saved before stay.
+do
+    seenType["Town Vendor"], seenType["Lone Raider"], seenType["Old Vendor"] = "Humanoid", "Humanoid", "Humanoid"
+    _G.UnitCreatureType = function(unit)
+        return env.world.target and seenType[env.world.target.name]
+    end
+    local was = _G.UnitCanAttack
+    _G.UnitCanAttack = function() return false end
+    local version = Grinding.typesVersion
+    Meet("Town Vendor")
+    check("a friendly NPC no data names is not saved", ns.db.creatureTypes["Town Vendor"] == nil)
+    check("and the Grind tab's list is not made again", Grinding.typesVersion == version)
+    ns.db.creatureTypes["Old Vendor"] = "Humanoid"
+    Meet("Old Vendor")
+    check("a type saved before stays", ns.db.creatureTypes["Old Vendor"] == "Humanoid")
+    _G.UnitCanAttack = function() return true end
+    Meet("Lone Raider")
+    check("a mob you can attack is saved, named in data or not", ns.db.creatureTypes["Lone Raider"] == "Humanoid")
+    _G.UnitCanAttack = function() error("secret") end
+    ns.db.creatureTypes["Vale Thug"] = nil
+    Meet("Vale Thug")
+    check("a mob the data names is saved, whatever the client says", ns.db.creatureTypes["Vale Thug"] == "Humanoid")
+    _G.UnitCanAttack = was
+    ns.db.creatureTypes["Old Vendor"], ns.db.creatureTypes["Lone Raider"] = nil, nil
+    _G.UnitCreatureType = nil
+end
+
 ns.db.creatureTypes["Vale Bandit"] = "Undead"
 check("what you saw beats what shipped", Grinding.TypeOf("Vale Bandit") == "Undead")
 ns.db.creatureTypes["Vale Bandit"] = nil

@@ -1197,6 +1197,38 @@ Share.Parts = {
     CleanRecord = CleanRecord,
 }
 
+--- Room for one more partner in a ledger book kept to `most` (guildmates,
+--- players sending drops). When full, the ledger heard from longest ago
+--- (its last record, `at`) goes, as in Tradeskills and Equipment; the drops
+--- it brought stay. Anyone heard this session (`byId`) is kept. Before
+--- (until 2026-12-15) a full book took nobody new again.
+-- @return true when there is room
+function Share.MakeRoom(book, byId, most)
+    local live, count = {}, 0
+    for _, state in pairs(byId or {}) do
+        if type(state) == "table" and state.key then
+            live[state.key] = true
+            if type(book[state.key]) ~= "table" then count = count + 1 end
+        end
+    end
+    for _, held in pairs(book) do
+        if type(held) == "table" then count = count + 1 end
+    end
+    while count >= most do
+        local oldest, oldestAt
+        for key, held in pairs(book) do
+            if type(held) == "table" and not live[key] then
+                local at = tonumber(held.at) or 0
+                if not oldestAt or at < oldestAt then oldest, oldestAt = key, at end
+            end
+        end
+        if not oldest then return false end
+        book[oldest] = nil
+        count = count - 1
+    end
+    return true
+end
+
 --- A section's records were reset (a typed reset confirm): what was taken
 --- into them from another account or an import is gone with them, so their
 --- ledgers for it are emptied too. Kept, a later Remove of an import took the
