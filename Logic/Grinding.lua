@@ -198,9 +198,41 @@ function Grinding:Learn(unit, name)
 
     local store = self:Store()
     if store[name] ~= kind then
+        -- A town vendor or other friendly NPC nothing names is left out
+        -- (2026-12-15): each one grew the save and made the list again.
+        if not (Grinding.KnownMob(name) or Grinding.Attackable(unit)) then return end
         store[name] = kind
         self.typesVersion = (self.typesVersion or 0) + 1
     end
+end
+
+--- Does the client plainly say the player can attack `unit`? A secret
+--- value or no answer is no.
+function Grinding.Attackable(unit)
+    if type(UnitCanAttack) ~= "function" then return false end
+    local ok, yes = pcall(function() return UnitCanAttack("player", unit) == true end)
+    return ok and yes == true
+end
+
+--- Is `name` a mob Farmer knows: on the Grind tab's kept list, in the
+--- shipped types, killed on this account, or with a type saved before?
+--- Reads only what is already built; never lays the list out.
+function Grinding.KnownMob(name)
+    local saved = ns.db and type(ns.db.creatureTypes) == "table" and ns.db.creatureTypes[name]
+    if saved ~= nil or ns.DB.creatureTypes[name] ~= nil then return true end
+    local mobs = ns.db and type(ns.db.tracker) == "table" and type(ns.db.tracker.mobs) == "table"
+        and ns.db.tracker.mobs
+    if mobs and mobs[name] ~= nil then return true end
+    local cache = Grinding.cache
+    if type(cache) ~= "table" or type(cache.all) ~= "table" then return false end
+    if Grinding.knownFor ~= cache then
+        local names = {}
+        for _, mob in pairs(cache.all) do
+            if type(mob) == "table" and mob.name then names[mob.name] = true end
+        end
+        Grinding.knownNames, Grinding.knownFor = names, cache
+    end
+    return Grinding.knownNames[name] == true
 end
 
 --- A mob's type: what you saw in game, else what the shipped data says.
