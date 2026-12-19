@@ -100,14 +100,17 @@ function Veil:Cover(frame)
     local waiting = false
     local fighting = InCombat()
     Each(frame, function(piece)
-        if state.mouse[piece] then return end
+        -- Asked every time: the game or an addon may turn a piece's mouse
+        -- on again. The first answer is what goes back.
         local click, motion = Mouse(piece)
         if not (click or motion) then return end
         if fighting and Ask(piece, "IsProtected") then
             waiting = true
             return
         end
-        if SetMouse(piece, false, false) then state.mouse[piece] = { click, motion } end
+        if SetMouse(piece, false, false) and not state.mouse[piece] then
+            state.mouse[piece] = { click, motion }
+        end
     end)
     return not waiting
 end
@@ -127,7 +130,13 @@ function Veil:Uncover(frame)
             state.mouse[piece] = nil
         end
     end
-    if type(frame.SetAlpha) == "function" then pcall(frame.SetAlpha, frame, state.alpha) end
+    -- A frame we found below full may have been fading in as it showed
+    -- (another addon sets it to 0, then fades it up). Putting that back left
+    -- it see-through for good: the fade had stopped, and on the next show it
+    -- found 0 and did nothing. So it comes back drawn in full.
+    local alpha = state.alpha
+    if alpha < 1 then alpha = 1 end
+    if type(frame.SetAlpha) == "function" then pcall(frame.SetAlpha, frame, alpha) end
     if waiting then return false end
     covered[frame] = nil
     return true
