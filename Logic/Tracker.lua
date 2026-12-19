@@ -420,20 +420,66 @@ end
 -- each mob keeps `npcZones[npcID] = zone` (never rename): the zone its
 -- ID's first kill was kept in, where every later kill of that ID goes.
 -- Two mobs that only share a name have two IDs, and keep a line a zone.
--- A kill with no readable ID is kept where you stand, as before. Lines
--- split before this stay as they are; nothing kept is moved.
+-- A kill with no readable ID is kept where you stand, as before. An ID
+-- first met after kills were kept without it joins the zone with the most
+-- of those kills whose loot records hold its level (a level 33 Elemental
+-- Slave joins Alterac Mountains, a level 55 Ghoul is not a Duskwood one).
+-- Lines split before this stay as they are; nothing kept is moved.
+
+-- How far a kill's level may sit outside a zone's level band and still be
+-- the same mob.
+local LEVEL_SLACK = 2
+
+--- Do your loot records of `name` in `zone` hold a mob of `level`?
+function Tracker.LevelFits(name, zone, level)
+    local Harvest = ns.Harvest
+    local records = Harvest and Harvest.records
+    if type(records) ~= "table" or not tonumber(level) then return false end
+    for _, record in pairs(records) do
+        if type(record) == "table" and record.mob == name and record.zone == zone then
+            local low, high = tonumber(record.minLevel), tonumber(record.maxLevel)
+            if low and high and level >= low - LEVEL_SLACK and level <= high + LEVEL_SLACK then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+--- Where a mob ID met for the first time joins the kills kept before it:
+--- the zone with the most kills that fits its level, or nil.
+local function KeptZoneFor(name, mob, guid)
+    local Harvest = ns.Harvest
+    local known = Harvest and Harvest.KnownUnit and Harvest:KnownUnit(guid)
+    local level = type(known) == "table" and tonumber(known.level) or nil
+    if not level and Harvest and Harvest.Corpse then
+        -- The corpse this window is open on, as the loot records read it.
+        local ok, _, corpseLevel, corpseGuid = pcall(Harvest.Corpse, Harvest)
+        if ok and corpseGuid == guid then level = tonumber(corpseLevel) end
+    end
+    if not level or type(mob.zones) ~= "table" then return nil end
+    local best, most = nil, 0
+    for where, tally in pairs(mob.zones) do
+        local kills = type(tally) == "table" and tonumber(tally.kills) or 0
+        if type(where) == "string" and kills > most and Tracker.LevelFits(name, where, level) then
+            best, most = where, kills
+        end
+    end
+    return best
+end
 
 --- The zone of `mob`'s tally a kill of `guid` goes in, `zone` being where
---- the client says you are.
-function Tracker.KillZone(mob, guid, zone)
+--- the client says you are and `name` the mob's kept name.
+function Tracker.KillZone(mob, guid, zone, name)
     local Harvest = ns.Harvest
     local npcID = Harvest and Harvest.NpcID and Harvest.NpcID(guid) or nil
     if not npcID or type(mob) ~= "table" then return zone end
     if type(mob.npcZones) ~= "table" then mob.npcZones = {} end
     local home = mob.npcZones[npcID]
     if type(home) == "string" and home ~= "" then return home end
-    if type(zone) == "string" and zone ~= "" then mob.npcZones[npcID] = zone end
-    return zone
+    home = KeptZoneFor(name, mob, guid) or zone
+    if type(home) == "string" and home ~= "" then mob.npcZones[npcID] = home end
+    return home
 end
 
 --- The key of `name`'s line in `zone`: its zone's once split, else its name.
@@ -675,7 +721,7 @@ function Tracker:Record(mobName, guid, items, quantities, copper, place, haul, s
             -- And in its zone's tally, which takes the corpse's drops below:
             -- the zone its mob ID is kept in, near a zone line too.
             placeZone = Tracker.PlaceZone(place)
-            local zone = Tracker.KillZone(mob, guid, placeZone)
+            local zone = Tracker.KillZone(mob, guid, placeZone, mobName)
             local tally = mob.zones[zone]
             if type(tally) ~= "table" then
                 tally = NewZoneTally()

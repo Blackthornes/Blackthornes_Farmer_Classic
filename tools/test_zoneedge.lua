@@ -84,6 +84,27 @@ suite.check("the tooltip counts that line", ns.KillTooltip.Kills(ns.KillTooltip.
 suite.check("without a guid it is the zone you stand in", Tracker:KeyHere("Dreadmaw Crocolisk")
     == Tracker.ZoneKey("Dreadmaw Crocolisk", "The Barrens"))
 
+-- A mob kept before this on one line, met first after it in the spot the
+-- client names as a zone: its kills join the line they always had.
+local ruins = Tracker:GetMob("Dalaran Summoner")
+ruins.kills, ruins.coinKills = 30, 30
+ruins.zones = { ["Alterac Mountains"] = { kills = 30, items = {}, qty = {}, stacks = {}, copper = 0, coinKills = 30, places = {} } }
+ns.Harvest.records["Dalaran Summoner|Alterac Mountains|Old Dalaran Ruins"] =
+    { mob = "Dalaran Summoner", zone = "Alterac Mountains", location = "Old Dalaran Ruins", minLevel = 32, maxLevel = 33, corpses = 30, items = {} }
+for _ = 1, 2 do Loot("Dalaran Summoner", 2358, "Dalaran", nil, STONE) end
+suite.check("an old one line mob is not split by the spot", not Tracker:IsSplit("Dalaran Summoner"))
+suite.check("its new kills join its line", ruins.zones["Alterac Mountains"].kills == 32 and ruins.zones["Dalaran"] == nil)
+suite.check("the Zone Board counts them on its zone", ns.ZoneBoard.Kills("Dalaran Summoner", "Alterac Mountains") == 32)
+
+-- A mob of the same name at another level is another mob.
+local ghoul = Tracker:GetMob("Plague Ghoul")
+ghoul.kills, ghoul.coinKills = 4, 4
+ghoul.zones = { ["Duskwood"] = { kills = 4, items = {}, qty = {}, stacks = {}, copper = 0, coinKills = 4, places = {} } }
+ns.Harvest.records["Plague Ghoul|Duskwood|"] =
+    { mob = "Plague Ghoul", zone = "Duskwood", minLevel = 24, maxLevel = 25, corpses = 4, items = {} }
+Loot("Plague Ghoul", 8531, "Eastern Plaguelands", nil, STONE)
+suite.check("another level in another zone still splits", Tracker:IsSplit("Plague Ghoul"))
+
 -- No mob ID (a guid the client won't give): kept where the player stands.
 env.world.zone, env.world.subZone = "Westfall", nil
 env.world.target = { name = "Harvest Golem", level = 12, dead = true, guid = nil }
