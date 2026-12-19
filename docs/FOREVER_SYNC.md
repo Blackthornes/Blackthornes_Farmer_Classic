@@ -213,6 +213,24 @@ Copied over since, one at a time:
   vendor (Classic SharedWindow FILE_VERSION 11, with its test). Not taken:
   `21ce017`, since Classic has no switches or toggle chips and its house kit
   chips already measure their own label.
+  Also the same day, up to Forever `da9aea4`: `d051b33` hidden nodes leave
+  Gather Route and Gather to cap, and the goal's places skip hidden mobs
+  (its Slim Bar, Grind to 60, Polestar and the other Forever-only parts left
+  out); `e1f936a` shared drops make room for a new sender or guildmate
+  (`Share.MakeRoom`); `7bb1baf` a respawned mob can be skinned again;
+  `bf7cec8` creature types kept only for mobs the Grind tab knows;
+  `7b39dcc` the route map's Next Stop line translated; `03f9d8e` the
+  fishing panel's This Spot counts all time; `b5c40e1` a dead mob's plate
+  hides its empty bar; `1848276` and `70398a3` Lockboxes keep a mob's
+  second camp in a zone and leave level-less mob rows out of the band (with
+  the Lockboxes test, which the test loader now loads); `cda5e22` the Fish
+  key in the addon's own Key Bindings section. Not taken: the Lockpicking
+  Route (`964f090`, `9f4c026`), since its footlocker spots and the
+  Lockpicking each needs are made from Forever's client tables and Era's
+  are not here to make them again; World Drops tile colours (`0aa907e`,
+  `c62c17c`) and the heat map's new look (`fa7f544` and after), which wait
+  for a mockup. Forever Tradeskills' Farmed split (`4e18246`) needs nothing
+  new from Farmer: it still asks only `Looted:Has(item)`.
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
