@@ -424,6 +424,7 @@ end
 -- first met after kills were kept without it joins the zone with the most
 -- of those kills whose loot records hold its level (a level 33 Elemental
 -- Slave joins Alterac Mountains, a level 55 Ghoul is not a Duskwood one).
+-- An ID that truly lives in two zones keeps every kill in its first one.
 -- Lines split before this stay as they are; nothing kept is moved.
 
 -- How far a kill's level may sit outside a zone's level band and still be
@@ -666,9 +667,6 @@ function Tracker:Record(mobName, guid, items, quantities, copper, place, haul, s
     local mob = self:GetMob(mobName)
     local corpse = guid and self.corpses[guid]
     local newKill = not corpse
-    -- The zone the client names where you stand, for the Zone Board and
-    -- Grind to 60, which follow where you are.
-    local placeZone
 
     -- A tally that missed being laid out by zone at login (a renamed or a
     -- shared one): from its places only, before this kill counts.
@@ -720,8 +718,7 @@ function Tracker:Record(mobName, guid, items, quantities, copper, place, haul, s
 
             -- And in its zone's tally, which takes the corpse's drops below:
             -- the zone its mob ID is kept in, near a zone line too.
-            placeZone = Tracker.PlaceZone(place)
-            local zone = Tracker.KillZone(mob, guid, placeZone, mobName)
+            local zone = Tracker.KillZone(mob, guid, Tracker.PlaceZone(place), mobName)
             local tally = mob.zones[zone]
             if type(tally) ~= "table" then
                 tally = NewZoneTally()
@@ -838,7 +835,7 @@ function Tracker:Record(mobName, guid, items, quantities, copper, place, haul, s
     -- The Zone Board moves that mob's row, and at 20 turns its card over
     -- (Logic/ZoneBoard.lua).
     if newKill and ns.ZoneBoard and not skinning then
-        local ok, err = pcall(ns.ZoneBoard.Killed, ns.ZoneBoard, mobName, placeZone or corpse[2])
+        local ok, err = pcall(ns.ZoneBoard.Killed, ns.ZoneBoard, mobName, corpse[2])
         if not ok then ns.Debug("zone board:", tostring(err)) end
     end
     -- The kill goal counts it, with what it gave (Logic/KillGoal.lua). A

@@ -268,13 +268,10 @@ function ZoneBoard.Kills(name, zone)
     local T = Tracker()
     local mob = T and type(name) == "string" and T:Store()[name]
     if type(mob) ~= "table" then return 0, name end
-    -- One line: its kills in any zone count (a mob near a zone line keeps
-    -- them in its first zone, wherever the client said you stood).
-    local whole = not T:IsSplit(name)
     local kills, kept = 0, nil
     local most = -1
     for where, tally in pairs(type(mob.zones) == "table" and mob.zones or {}) do
-        if type(where) == "string" and type(tally) == "table" and (whole or Spots().English(where) == zone) then
+        if type(where) == "string" and type(tally) == "table" and Spots().English(where) == zone then
             local count = tonumber(tally.kills) or 0
             kills = kills + count
             if count > most then most, kept = count, where end

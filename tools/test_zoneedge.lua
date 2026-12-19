@@ -95,6 +95,7 @@ for _ = 1, 2 do Loot("Dalaran Summoner", 2358, "Dalaran", nil, STONE) end
 suite.check("an old one line mob is not split by the spot", not Tracker:IsSplit("Dalaran Summoner"))
 suite.check("its new kills join its line", ruins.zones["Alterac Mountains"].kills == 32 and ruins.zones["Dalaran"] == nil)
 suite.check("the Zone Board counts them on its zone", ns.ZoneBoard.Kills("Dalaran Summoner", "Alterac Mountains") == 32)
+suite.check("and no other zone's board", ns.ZoneBoard.Kills("Dalaran Summoner", "Hillsbrad Foothills") == 0)
 
 -- A mob of the same name at another level is another mob.
 local ghoul = Tracker:GetMob("Plague Ghoul")
