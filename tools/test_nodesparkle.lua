@@ -503,6 +503,19 @@ local realCanAttack = _G.UnitCanAttack
 _G.UnitCanAttack = function() return true end
 Face("Kobold Vermin", NPC)
 suite.check("a mob you could fight keeps its plate", nameText.alpha == 1 and healthBar.alpha == 0.9)
+-- The game still calls a dead mob one you can attack, but it shows no plate
+-- over a body. The plate over a body to loot is Farmer's doing, so its empty
+-- bar goes see-through like any other.
+do
+    local realIsDead = _G.UnitIsDead
+    _G.UnitIsDead = function(unit) return unit == "softinteract" end
+    Face("Elder Mistvale Gorilla", NPC)
+    suite.check("a dead mob's empty bar goes see-through", healthBar.alpha == 0 and nameText.alpha == 1,
+        tostring(healthBar.alpha))
+    _G.UnitIsDead = realIsDead
+    Face("Kobold Vermin", NPC)
+    suite.check("alive again, it keeps its plate", nameText.alpha == 1 and healthBar.alpha == 0.9)
+end
 _G.UnitCanAttack = realCanAttack
 Face("Kaja", NPC)
 fighting = true

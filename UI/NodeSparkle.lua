@@ -1101,8 +1101,15 @@ end
 
 --- Would the player see this plate without Farmer? A creature's plate
 --- shows anyway when it can be attacked, or when friendly nameplates are on.
+--- A dead one gets none: the game still says it can be attacked, but it
+--- shows no plate over a body, so a plate there is Farmer's doing.
 function NodeSparkle:PlateShownAnyway(guid)
     if type(guid) ~= "string" or guid:find("^GameObject%-") then return false end
+    if type(UnitIsDead) == "function" then
+        -- Compared inside the pcall: a secret value raises when touched.
+        local ok, dead = pcall(function() return UnitIsDead(UNIT) == true end)
+        if ok and dead then return false end
+    end
     if type(UnitCanAttack) == "function" then
         local ok, yes = pcall(UnitCanAttack, "player", UNIT)
         if ok and type(yes) == "boolean" and yes then return true end
