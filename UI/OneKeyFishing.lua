@@ -59,6 +59,7 @@ local function KeyName()
 end
 OneKeyFishing.KEY_NAME = KeyName()
 _G.BINDING_HEADER_BLACKTHORNESFARMER = L["Blackthornes Farmer"]
+_G.BINDING_CATEGORY_BLACKTHORNESFARMER = _G.BINDING_HEADER_BLACKTHORNESFARMER
 _G["BINDING_NAME_" .. OneKeyFishing.BINDING] = OneKeyFishing.KEY_NAME
 
 local function Call(fn, ...)

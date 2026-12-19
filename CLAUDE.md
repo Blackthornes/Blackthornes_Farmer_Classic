@@ -652,6 +652,10 @@ under FISHING on the Loot page (`oneKeyFishing`, off unless ticked); turned
 on with no key set, chat says where to set one. The binding's name has its
 own locale key, `Fish (key binding)` (the verb), apart from the Grind
 tab's "Fish". Never rename `oneKeyFishing` or `oneKeyFishingInteract`.
+The key sits in the addon's own section of the Key Bindings page: `category="BINDING_CATEGORY_BLACKTHORNESFARMER"` with no `header` (a header line
+draws as a blank row), and `_G.BINDING_CATEGORY_BLACKTHORNESFARMER` is the addon's
+name (Forever's `cda5e22`, the same in all five addons). A new key takes the same
+category. Tested in `tools/test_keysections.lua`.
 Tested in `tools/test_onekeyfishing.lua`. Not yet seen in game.
 
 `/farm fishing check` (typed only, the owner asked how to test a "PULL!"
