@@ -24,7 +24,8 @@
 --     the windows shows them. They are checked for being play
 --     (GuildShare.Plausible), one sender is synced at a time, the next taken
 --     as soon as one is done, each at most every SYNC_GAP, and at most
---     MAX_SENDERS are kept.
+--     MAX_SENDERS are kept: past it the one heard from longest ago goes
+--     (Share.MakeRoom), its drops kept.
 --   * When a sender's records finish coming in, one chat line says so, with
 --     a sound and a note on screen (Alert).
 --   * Only North American players send (InRegion), and only English
@@ -192,17 +193,6 @@ function Contribute.LedgerKey(id)
     return "player:" .. id
 end
 
-local function Senders()
-    local count = 0
-    for _, held in pairs(Ledgers()) do
-        if type(held) == "table" then count = count + 1 end
-    end
-    for _, state in pairs(Contribute.byId) do
-        if type(Ledgers()[state.key]) ~= "table" then count = count + 1 end
-    end
-    return count
-end
-
 --------------------------------------------------------------------------------
 -- Sending
 --------------------------------------------------------------------------------
@@ -251,7 +241,7 @@ function Contribute:OnHello(sender, body, channel)
     local state = self.byId[id]
     if not state then
         local key = Contribute.LedgerKey(id)
-        if type(Ledgers()[key]) ~= "table" and Senders() >= self.MAX_SENDERS then return end
+        if type(Ledgers()[key]) ~= "table" and not Share.MakeRoom(Ledgers(), self.byId, self.MAX_SENDERS) then return end
         state = {
             key = key, id = id, apart = true, takeOnly = true, owner = self,
             check = ns.GuildShare and ns.GuildShare.Plausible or nil,

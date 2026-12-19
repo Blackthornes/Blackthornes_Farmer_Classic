@@ -367,7 +367,24 @@ do
     local limit = GuildShare.MAX_GUILDMATES
     GuildShare.MAX_GUILDMATES = 2
     GuildShare:OnHello("Fay Smith", "fedcba987654:zz", "GUILD")
-    Check("past the most guildmates kept, a new one is not taken on", GuildShare.byId["fedcba987654"] == nil)
+    Check("past the most guildmates kept, all heard this session, a new one is not taken on",
+        GuildShare.byId["fedcba987654"] == nil)
+    -- A guildmate who left long ago makes room. Before, after 20 had ever
+    -- shared, nobody new was taken until the guild's data was deleted.
+    local corpses = Guild(bob).corpses
+    local count = 0
+    for _ in pairs(bob.db.guildIn) do count = count + 1 end
+    bob.db.guildIn["guild:0000000a"] = { name = "Gone Smith", at = 5, hashes = {}, credit = {} }
+    bob.db.guildIn["guild:0000000b"] = { name = "Old Smith", at = 9, hashes = {}, credit = {} }
+    GuildShare.MAX_GUILDMATES = count + 2
+    GuildShare:OnHello("Fay Smith", "fedcba987654:zz", "GUILD")
+    Check("full of guildmates, a new one is taken on", GuildShare.byId["fedcba987654"] ~= nil)
+    Check("and the one heard from longest ago goes", bob.db.guildIn["guild:0000000a"] == nil
+        and bob.db.guildIn["guild:0000000b"] ~= nil)
+    Check("and the guild's drops stay", Guild(bob).corpses == corpses)
+    bob.db.guildIn["guild:0000000b"] = nil
+    GuildShare.byId["fedcba987654"], GuildShare.bySender["fay smith"] = nil, nil
+    GuildShare.queue = {}
     GuildShare.MAX_GUILDMATES = limit
 end
 

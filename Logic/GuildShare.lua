@@ -27,7 +27,8 @@
 --     the player's own rates (the owner, 2026-10-15); GuildShare:RateFor
 --     is kept for whatever reads it.
 --   * Records also have to look like play (`GuildShare.Plausible`).
---   * At most MAX_GUILDMATES guildmates are kept.
+--   * At most MAX_GUILDMATES guildmates are kept: past it the one heard
+--     from longest ago goes (Share.MakeRoom); their drops stay.
 --   * Turned off, the guild's rows leave the database (the data is kept);
 --     `/farm share guild forget confirm` deletes it and turns sharing off.
 --
@@ -103,19 +104,6 @@ end
 
 function GuildShare.LedgerKey(id)
     return "guild:" .. id
-end
-
---- How many guildmates are kept: their ledgers, and the ones heard this
---- session whose ledger is not made yet.
-local function Guildmates()
-    local count = 0
-    for _, held in pairs(Ledgers()) do
-        if type(held) == "table" then count = count + 1 end
-    end
-    for _, state in pairs(GuildShare.byId) do
-        if type(Ledgers()[state.key]) ~= "table" then count = count + 1 end
-    end
-    return count
 end
 
 --- True when `id` is the other account named in Settings: its counts come
@@ -208,7 +196,7 @@ function GuildShare:OnHello(sender, body, channel, fresh)
     local new = state == nil
     if new then
         local key = GuildShare.LedgerKey(id)
-        if type(Ledgers()[key]) ~= "table" and Guildmates() >= self.MAX_GUILDMATES then return end
+        if type(Ledgers()[key]) ~= "table" and not Share.MakeRoom(Ledgers(), self.byId, self.MAX_GUILDMATES) then return end
         state = {
             key = key, id = id, guild = true, apart = true, owner = self, check = GuildShare.Plausible,
             sections = { h = true },

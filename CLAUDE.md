@@ -370,7 +370,8 @@ want, records) through hooks on the partner state (`sections`, `store`,
   "The UI should be all about the player"): no tag, no note; only Settings
   and `/farm share` name it. Turned off, the rows leave and the data stays.
 - Safety: records must pass `GuildShare.Plausible`, at most `MAX_GUILDMATES`
-  (20) are kept, the other account named in Settings is left to account
+  (20) are kept (past it the ledger heard from longest ago goes, its drops
+  kept, `Share.MakeRoom`, 2026-12-19 from Forever), the other account named in Settings is left to account
   sharing, and `/farm share guild forget confirm` deletes `guildDrops` and
   `guildIn` and turns it off; there is no Settings button for it, since
   Settings never deletes data.
@@ -420,7 +421,8 @@ never asks for anything) and `takeOnly` (the receiver never says what it
 has), so nothing comes back to the player. Only the sender's own "h"
 records go, checked by `GuildShare.Plausible`, kept apart on the receiver
 in `sharedDrops` with ledgers by Farmer id in `sharedIn` (never rename
-either; at most `MAX_SENDERS`); they never join the receiver's own counts
+either; at most `MAX_SENDERS`, past it the one heard from longest ago
+goes, its drops kept, `Share.MakeRoom`); they never join the receiver's own counts
 or show in the windows. One sender is synced at a time, each at most every
 half hour, and a chat line says "Got drops for N mobs from NAME."
 Each finished share is kept on the receiving account in `sharedLog`

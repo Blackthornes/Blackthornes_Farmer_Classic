@@ -339,6 +339,39 @@ Check("off, nothing is whispered", whispers == 0, whispers)
 Switch(tia)
 Check("and nothing more comes", Shared(tia).corpses == 55)
 
+-- Full of senders, a new one is still taken: the one heard from longest
+-- ago goes (as in Tradeskills and Equipment), and its drops stay. Before,
+-- after MAX_SENDERS had ever sent, nobody new was taken again.
+do
+    Switch(tia)
+    local limit = Contribute.MAX_SENDERS
+    local drops = Shared(tia).corpses
+    local held = {}
+    for key, ledger in pairs(tia.db.sharedIn) do held[key] = ledger end
+    local count = 0
+    for _ in pairs(tia.db.sharedIn) do count = count + 1 end
+    tia.db.sharedIn["player:00000001"] = { name = "Old Smith", at = 1, hashes = {}, credit = {} }
+    tia.db.sharedIn["player:00000002"] = { name = "Lea Smith", at = 2, hashes = {}, credit = {} }
+    Contribute.MAX_SENDERS = count + 2
+    Contribute:OnHello("New Smith", "00000003:zz", "WHISPER")
+    Check("full of senders, a new one is taken on", Contribute.byId["00000003"] ~= nil)
+    Check("and the one heard from longest ago goes", tia.db.sharedIn["player:00000001"] == nil
+        and tia.db.sharedIn["player:00000002"] ~= nil)
+    local kept = true
+    for key in pairs(held) do kept = kept and tia.db.sharedIn[key] ~= nil end
+    Check("senders heard this session stay", kept)
+    Check("and no drops are lost", Shared(tia).corpses == drops)
+    -- Everyone kept was heard this session: nobody goes, the new one waits.
+    tia.db.sharedIn["player:00000002"] = nil
+    Contribute.MAX_SENDERS = count + 1
+    Contribute:OnHello("Max Smith", "00000004:zz", "WHISPER")
+    Check("when every sender kept was heard this session, nobody goes", Contribute.byId["00000004"] == nil)
+    Contribute.MAX_SENDERS = limit
+    Contribute.byId["00000003"] = nil
+    Contribute.bySender["new smith"] = nil
+    Contribute.queue = {}
+end
+
 -- Settings and the command.
 ns.HandleSlash("share drops on")
 Check("/farm share drops on turns it on", ns.db.shareDrops == true)
