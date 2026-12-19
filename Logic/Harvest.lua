@@ -782,7 +782,8 @@ function Harvest:NoteUnit(unit)
     -- A corpse already opened, now walking about: a new mob with the old
     -- one's guid, as a respawn can be since Forever 1.60.1 scrambled the
     -- spawn part. It is let go, so its kill counts.
-    if self.opened[guid] or self.shown[guid] or (ns.Tracker and ns.Tracker:Remembers(guid)) then
+    if self.opened[guid] or self.shown[guid] or (ns.Tracker and ns.Tracker:Remembers(guid))
+        or (ns.GrindGather and ns.GrindGather.skinned and ns.GrindGather.skinned[guid]) then
         if Harvest.AliveNow(unit) then self:Reborn(guid) end
     end
 
@@ -817,12 +818,13 @@ function Harvest.AliveNow(unit)
     return readable and living == true
 end
 
---- Forget that `guid`'s corpse was opened or shown: a mob of that guid is
---- alive again. Session memory only; nothing saved changes.
+--- Forget that `guid`'s corpse was opened, shown or skinned: a mob of that
+--- guid is alive again. Session memory only; nothing saved changes.
 function Harvest:Reborn(guid)
     self.opened[guid] = nil
     self.shown[guid] = nil
     if ns.Tracker and ns.Tracker.Reborn then ns.Tracker:Reborn(guid) end
+    if ns.GrindGather and ns.GrindGather.Reborn then ns.GrindGather:Reborn(guid) end
 end
 
 function Harvest:KnownUnit(guid)

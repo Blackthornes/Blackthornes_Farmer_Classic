@@ -108,6 +108,28 @@ GrindGather:NoteSkin("Vale Wolf", "Creature-3", { "Test Leather" }, {})
 check("nothing while recording is paused", ns.db.skinLog["Vale Wolf"].skins == 2)
 ns.db.harvestPaused = nil
 
+-- A mob that respawns with its old corpse's guid can be skinned again.
+-- Before, the guid stayed marked skinned all session.
+do
+    local G = "Creature-0-0-0-0-1234-0000AAAA"
+    GrindGather:NoteSkin("Reborn Wolf", G, { "Test Leather" }, { ["Test Leather"] = 2 })
+    ns.Harvest:Reborn(G)
+    GrindGather:NoteSkin("Reborn Wolf", G, { "Test Leather" }, { ["Test Leather"] = 3 })
+    check("a respawn with the old guid is skinned again", ns.db.skinLog["Reborn Wolf"].skins == 2,
+        ns.db.skinLog["Reborn Wolf"].skins)
+    -- And the marks are let go with the corpses, not kept all session.
+    local was = _G.GetTime
+    local clock = 1000
+    _G.GetTime = function() return clock end
+    GrindGather:NoteSkin("Reborn Wolf", "Creature-old", { "Test Leather" }, {})
+    clock = clock + ns.Harvest.OPENED_KEEP + 1
+    GrindGather:NoteSkin("Reborn Wolf", "Creature-new", { "Test Leather" }, {})
+    check("old skinned marks are let go", GrindGather.skinned["Creature-old"] == nil
+        and GrindGather.skinned["Creature-new"] == true)
+    _G.GetTime = was
+    ns.db.skinLog["Reborn Wolf"] = nil
+end
+
 --------------------------------------------------------------------------------
 -- Ore and herbs
 --------------------------------------------------------------------------------
