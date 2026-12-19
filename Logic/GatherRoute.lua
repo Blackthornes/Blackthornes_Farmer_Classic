@@ -306,7 +306,7 @@ function GatherRoute:SpotsByMap(kinds)
     local function Add(spot)
         if type(spot) == "table" and kinds[spot.kind] and Number(spot.map)
             and Number(spot.x) and Number(spot.y)
-            and not (ns.DB.HidesSource and ns.DB:HidesSource(spot.node)) then
+            and not ns.DB:IsHiddenSource(spot.node) then
             local list = byMap[spot.map]
             if not list then list = {}; byMap[spot.map] = list end
             list[#list + 1] = spot

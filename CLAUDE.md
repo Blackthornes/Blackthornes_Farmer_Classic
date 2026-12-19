@@ -1086,6 +1086,14 @@ mobs (`Tracker:SessionMobs`) and the Loot tab (`TrackerUI:SessionItems`)
 leave hidden ones out; recorded data is never changed. Tested in
 `tools/test_hidelist.lua`.
 
+The hide list reaches the Gather Route, Gather to cap and a goal's places
+too (2026-12-19, from Forever's `d051b33`): both ask `DB:IsHiddenSource`
+for a node or mob by name, and `DB:HidesSource` answers for a name as well.
+`Spots:Candidates` leaves hidden mobs, nodes and clams out, so a goal's
+Where list, its arrow and its card's line never lead with one; the kept
+answers hang on `Spots.Stamp(player)`, which holds `DB.hiddenVersion`.
+Tested in `tools/test_hidelistreach.lua`.
+
 ## The one window (Classic first)
 
 The owner approved the mockups and said build it (2026-10-30), in all five

@@ -971,6 +971,7 @@ end
 
 --- Is `source` of `item` left out right now?
 function DB:HidesSource(source, item)
+    if type(source) == "string" then return self:IsHiddenSource(source) end
     if type(source) ~= "table" then return false end
     if not self:ShowsSkinning() and (source.kind == "skinning"
         or (item ~= nil and self:FromSkinning(item))) then

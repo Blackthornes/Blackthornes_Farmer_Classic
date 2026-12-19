@@ -660,9 +660,8 @@ end
 --- only the distances change with that, so walking the saved spots and
 --- every loot record each time was work for nothing.
 function Arrow:Sources(item, player)
-    local Gathering, Harvest = ns.Gathering, ns.Harvest
-    local key = table.concat({ tostring(item), tostring(player.zone), tostring(player.level),
-        tostring(Gathering.spotsVersion or 0), tostring(Harvest and Harvest.changes or 0) }, "|")
+    local Gathering = ns.Gathering
+    local key = tostring(item) .. "|" .. ns.Spots.Stamp(player)
     local kept = self.sources
     if kept and kept.key == key then return kept.mine, kept.ranked end
 
