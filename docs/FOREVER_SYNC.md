@@ -207,5 +207,12 @@ Copied over since, one at a time:
   `7d7370c` (built on Panel Style and Level Up, not on Era), `d042292` and
   `49882cd` (Forever's newer fishing window; Classic's differs).
 
+- 2026-12-19: Veil fixes `0998d97` (a faded window takes no clicks when the
+  game turns its mouse on again) and `8451f94` (a faded window comes back in
+  full); `acb1251` the one window stays shut after a close on leaving a
+  vendor (Classic SharedWindow FILE_VERSION 11, with its test). Not taken:
+  `21ce017`, since Classic has no switches or toggle chips and its house kit
+  chips already measure their own label.
+
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
