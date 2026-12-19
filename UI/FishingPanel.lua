@@ -107,9 +107,17 @@ function FishingPanel:TogglePause()
     if s.paused then
         s.started = Now()
         s.paused = false
+        -- Time on Pause is not time at a spot: move each spot's last cast
+        -- on by it, so the next gap holds only fishing time.
+        local held = s.pausedAt and math.max(0, s.started - s.pausedAt) or 0
+        for _, here in pairs(s.spots) do
+            if here.last then here.last = here.last + held end
+        end
+        s.pausedAt = nil
     else
         s.banked = self:Seconds()
         s.paused = true
+        s.pausedAt = Now()
     end
     self:Redraw()
 end
@@ -309,6 +317,7 @@ local function CountTo(label, copper, prefix)
     local from = label.countValue or copper
     label.countValue = copper
     if MotionLevel() ~= "full" or from == copper or not label.SetScript then
+        if label.SetScript then label:SetScript("OnUpdate", nil) end
         label:SetText(prefix .. Coins(copper))
         return
     end
@@ -651,6 +660,11 @@ function FishingPanel:Draw()
     frame.pause:SetShown(view == "session")
     frame.startOver:SetShown(view == "session")
     frame.pause:SetText(s.paused and L["Start"] or L["Pause"])
+    -- A new tab shows its gold at once; coins count up only within a tab.
+    if frame.drawnView ~= view then
+        frame.drawnView = view
+        frame.tiles[2].value.countValue = false
+    end
 
     if view == "session" then
         frame.head:SetText(Clock(self:Seconds()))
@@ -667,11 +681,16 @@ function FishingPanel:Draw()
         local key = self:SpotKey()
         local summary = key and ns.Fishing and ns.Fishing:Summary(key)
         frame.head:SetText(summary and (summary.name or summary.place) or "")
-        local caught = 0
-        for _, item in ipairs(summary and summary.items or {}) do caught = caught + (item.count or 0) end
+        -- Caught: and Total: read the spot over all time, as its list and
+        -- "Best hour here:" do; This Session has this session's.
+        local caught, copper = 0, 0
+        for _, item in ipairs(summary and summary.items or {}) do
+            local count = item.count or 0
+            caught = caught + count
+            if count > 0 then copper = copper + PriceOf(item.name) * count end
+        end
         frame.tiles[1].value:SetText(tostring(caught))
-        local here = key and s.spots[key]
-        CountTo(frame.tiles[2].value, here and here.copper or 0)
+        CountTo(frame.tiles[2].value, copper)
         if summary and not summary.rated then
             local need = ns.Fishing.MIN_CASTS or 20
             frame.rateLabel:SetText(L["Next Rate Unlock"])
