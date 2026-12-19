@@ -413,6 +413,29 @@ function Tracker:Lines(name)
     return keys
 end
 
+-- One mob ID, one zone (2026-12-19). The zone a kill is kept under is the
+-- one the client names where you stand. On a zone line, or in a spot the
+-- client names as a zone of its own ("Dalaran" beside Old Dalaran Ruins,
+-- "Azurelode Mine" in Hillsbrad), that split one mob into two lines. So
+-- each mob keeps `npcZones[npcID] = zone` (never rename): the zone its
+-- ID's first kill was kept in, where every later kill of that ID goes.
+-- Two mobs that only share a name have two IDs, and keep a line a zone.
+-- A kill with no readable ID is kept where you stand, as before. Lines
+-- split before this stay as they are; nothing kept is moved.
+
+--- The zone of `mob`'s tally a kill of `guid` goes in, `zone` being where
+--- the client says you are.
+function Tracker.KillZone(mob, guid, zone)
+    local Harvest = ns.Harvest
+    local npcID = Harvest and Harvest.NpcID and Harvest.NpcID(guid) or nil
+    if not npcID or type(mob) ~= "table" then return zone end
+    if type(mob.npcZones) ~= "table" then mob.npcZones = {} end
+    local home = mob.npcZones[npcID]
+    if type(home) == "string" and home ~= "" then return home end
+    if type(zone) == "string" and zone ~= "" then mob.npcZones[npcID] = zone end
+    return zone
+end
+
 --- The key of `name`'s line in `zone`: its zone's once split, else its name.
 function Tracker:KeyFor(name, zone)
     if type(name) ~= "string" then return name end
@@ -426,10 +449,18 @@ function Tracker:KeyFor(name, zone)
     return name
 end
 
---- The key of `name`'s line in the zone you are in.
-function Tracker:KeyHere(name)
+--- The key of `name`'s line in the zone you are in, or, given the live
+--- mob's `guid`, in the zone its mob ID's kills are kept in.
+function Tracker:KeyHere(name, guid)
     if not self:IsSplit(name) then return name end
-    local zone = ns.Harvest and ns.Harvest:Where()
+    local Harvest = ns.Harvest
+    local npcID = guid and Harvest and Harvest.NpcID(guid)
+    local homes = npcID and self:Store()[name].npcZones
+    local home = type(homes) == "table" and homes[npcID] or nil
+    if type(home) == "string" and self:KeyFor(name, home) ~= name then
+        return Tracker.ZoneKey(name, home)
+    end
+    local zone = Harvest and Harvest:Where()
     return self:KeyFor(name, zone)
 end
 
@@ -589,6 +620,9 @@ function Tracker:Record(mobName, guid, items, quantities, copper, place, haul, s
     local mob = self:GetMob(mobName)
     local corpse = guid and self.corpses[guid]
     local newKill = not corpse
+    -- The zone the client names where you stand, for the Zone Board and
+    -- Grind to 60, which follow where you are.
+    local placeZone
 
     -- A tally that missed being laid out by zone at login (a renamed or a
     -- shared one): from its places only, before this kill counts.
@@ -638,8 +672,10 @@ function Tracker:Record(mobName, guid, items, quantities, copper, place, haul, s
         if place then
             mob.places[place] = (tonumber(mob.places[place]) or 0) + 1
 
-            -- And in its zone's tally, which takes the corpse's drops below.
-            local zone = Tracker.PlaceZone(place)
+            -- And in its zone's tally, which takes the corpse's drops below:
+            -- the zone its mob ID is kept in, near a zone line too.
+            placeZone = Tracker.PlaceZone(place)
+            local zone = Tracker.KillZone(mob, guid, placeZone)
             local tally = mob.zones[zone]
             if type(tally) ~= "table" then
                 tally = NewZoneTally()
@@ -756,7 +792,7 @@ function Tracker:Record(mobName, guid, items, quantities, copper, place, haul, s
     -- The Zone Board moves that mob's row, and at 20 turns its card over
     -- (Logic/ZoneBoard.lua).
     if newKill and ns.ZoneBoard and not skinning then
-        local ok, err = pcall(ns.ZoneBoard.Killed, ns.ZoneBoard, mobName, corpse[2])
+        local ok, err = pcall(ns.ZoneBoard.Killed, ns.ZoneBoard, mobName, placeZone or corpse[2])
         if not ok then ns.Debug("zone board:", tostring(err)) end
     end
     -- The kill goal counts it, with what it gave (Logic/KillGoal.lua). A

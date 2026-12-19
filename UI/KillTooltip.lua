@@ -215,11 +215,12 @@ function KillTooltip.Kills(key)
 end
 
 --- The line a mob of this name shows here: its name, or the zone's key
---- once kills of that name are kept apart by zone.
-function KillTooltip.KeyHere(name)
+--- once kills of that name are kept apart by zone (by the mob's `guid`
+--- when given).
+function KillTooltip.KeyHere(name, guid)
     local Tracker = ns.Tracker
     if not (Tracker and Tracker.KeyHere) then return name end
-    local ok, key = pcall(Tracker.KeyHere, Tracker, name)
+    local ok, key = pcall(Tracker.KeyHere, Tracker, name, guid)
     return ok and key or name
 end
 
@@ -400,7 +401,7 @@ function KillTooltip:Decorate(tooltip, data)
     local name = self:MobName(unit, guid)
     if not name then return "nounit" end
     if ns.DB and ns.DB:IsHiddenSource(name) then return "quiet" end
-    name = KillTooltip.KeyHere(name)
+    name = KillTooltip.KeyHere(name, guid)
 
     -- A mob you could farm, or one you already have.
     if KillTooltip.Kills(name) == 0 and self:Attackable(unit) ~= true then return "quiet" end

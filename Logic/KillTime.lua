@@ -122,7 +122,7 @@ function KillTime:Target()
     name = ns.Harvest:KeptName(ns.Harvest.NpcID(guid), name)
     local key = name
     if ns.Tracker and ns.Tracker.KeyHere then
-        local gotKey, here = pcall(ns.Tracker.KeyHere, ns.Tracker, name)
+        local gotKey, here = pcall(ns.Tracker.KeyHere, ns.Tracker, name, guid)
         if gotKey and type(here) == "string" then key = here end
     end
     return guid, key

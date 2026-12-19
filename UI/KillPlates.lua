@@ -118,7 +118,7 @@ function KillPlates:Read(unit)
     local name = Tooltip:MobName(unit, guid)
     if not name then return nil end
     if ns.DB and ns.DB:IsHiddenSource(name) then return nil end
-    local key = Tooltip.KeyHere(name)
+    local key = Tooltip.KeyHere(name, guid)
     if Tooltip.Kills(key) == 0 and Tooltip:Attackable(unit) ~= true then return nil end
     return name, self:TextFor(key)
 end
