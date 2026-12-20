@@ -46,8 +46,9 @@ local function Line(count)
         "You receive loot: " .. Link(ORE) .. (count > 1 and ("x" .. count) or "") .. ".")
 end
 
---- Mine a vein that gives `count` ore; in a group the game's line follows.
-local function Mine(count)
+--- Mine a vein that gives `count` ore; in a group the game's line follows,
+--- `wait` seconds after the window opens (looting by hand).
+local function Mine(count, wait)
     casts = casts + 1
     local id = "Cast-" .. casts
     env.world.target = nil
@@ -57,6 +58,7 @@ local function Mine(count)
     env.world.loot = { { name = ORE, id = 2770, quantity = count } }
     fire(ns.eventFrame, "LOOT_READY")
     fire(ns.eventFrame, "LOOT_OPENED")
+    clock = clock + (wait or 0)
     if grouped then Line(count) end
     fire(ns.eventFrame, "LOOT_CLOSED")
     clock = clock + 1
@@ -108,10 +110,31 @@ Kill(1)
 count = Shown()
 suite.check("the next kill's ore still counts", count == 8, count)
 
+Mine(2, 8)
+count = Shown()
+suite.check("a vein looted slowly after that kill adds 2", count == 10, count)
+suite.check("still none of it the mob's", Tracker.sessionFrom[ORE]["Kobold Miner"] == 2,
+    Tracker.sessionFrom[ORE]["Kobold Miner"])
+
+-- The same window read twice sets its lines aside once.
+casts = casts + 1
+fire(ns.eventFrame, "UNIT_SPELLCAST_SENT", "player", "Copper Vein", "Cast-x", MINING)
+fire(ns.eventFrame, "UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-x", MINING)
+env.world.target = nil
+env.world.loot = { { name = ORE, id = 2770, quantity = 2 } }
+Tracker:NotAKill()
+Tracker:NotAKill()
+suite.check("a window read twice is set aside once", Tracker.notKill[ORE].count == 2,
+    Tracker.notKill[ORE].count)
+fire(ns.eventFrame, "LOOT_CLOSED")
+clock = clock + Tracker.LINE_WAIT + 1
+suite.check("and is no longer due once it closed and the wait passed",
+    not Tracker.NotKillDue(Tracker.notKill[ORE], clock))
+
 grouped = false
 Mine(2)
 count = Shown()
-suite.check("solo again, as before", count == 10, count)
+suite.check("solo again, as before", count == 12, count)
 
 _G.IsInGroup = plainGroup
 _G.GetTime = plainTime

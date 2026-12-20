@@ -909,6 +909,7 @@ end
 --- can take a while), and how long a chat line waits for its window.
 Tracker.PEND_FOR = 300
 Tracker.LINE_WAIT = 3
+Tracker.NOT_KILL_OPEN = 60
 
 Tracker.pending = {}
 Tracker.lines = {}
@@ -1020,13 +1021,33 @@ function Tracker:NotAKill()
         end
         if count > 0 then
             local other = self.notKill[name]
-            if other and now - (tonumber(other.at) or 0) <= Tracker.LINE_WAIT then
-                other.count, other.at = other.count + count, now
+            if other and other.open then
+                -- The same window read again: its count, not twice.
+                other.count = count
+            elseif other and Tracker.NotKillDue(other, now) then
+                other.count, other.open, other.at = other.count + count, true, now
             else
-                self.notKill[name] = { count = count, at = now }
+                self.notKill[name] = { count = count, open = true, at = now }
             end
         end
     end
+end
+
+--- The window closed: its lines may still come for LINE_WAIT more.
+function Tracker:NotAKillClosed()
+    local now = Now()
+    for _, other in pairs(self.notKill) do
+        if other.open then other.open, other.at = nil, now end
+    end
+end
+
+--- Is a set-aside line still due? While its window is open (a player who
+--- loots by hand can leave it up a while, held to NOT_KILL_OPEN in case
+--- the close never comes), and LINE_WAIT after it closed.
+function Tracker.NotKillDue(other, now)
+    local at = tonumber(other.at) or 0
+    if other.open then return now - at <= Tracker.NOT_KILL_OPEN end
+    return now - at <= Tracker.LINE_WAIT
 end
 
 --- A loot window showed `name` while grouped: it counts once a chat line
@@ -1057,7 +1078,7 @@ function Tracker:OnLootChat(message)
     -- A vein's, a catch's or a clam's own line: already counted where it
     -- belongs, and never a kill's.
     local other = self.notKill[name]
-    if other and now - (tonumber(other.at) or 0) <= Tracker.LINE_WAIT then
+    if other and Tracker.NotKillDue(other, now) then
         other.count = other.count - count
         if other.count <= 0 then self.notKill[name] = nil end
         return false
@@ -2275,6 +2296,7 @@ function Tracker:OnEnable()
     if not ns.Harvest:Capabilities().usable then return end
 
     ns.OnLootWindow(self, function() Tracker:OnLoot() end)
+    ns.RegisterEvent(self, "LOOT_CLOSED", function() Tracker:NotAKillClosed() end)
     ns.RegisterEvent(self, "CHAT_MSG_LOOT", function(_, _, message)
         local ok, err = pcall(Tracker.OnLootChat, Tracker, message)
         if not ok then ns.Debug("loot line:", tostring(err)) end
