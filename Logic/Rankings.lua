@@ -476,24 +476,36 @@ local function SourceInside(source)
     return (source.provenance or "classic") == "classic" and Spots.IsInstance(source.location)
 end
 
---- Is `mobName` found only in dungeons and raids? Told by where your kills
---- of it were (every kill with a place inside one), else by where the
---- database puts it (every place inside one). A mob neither tells about,
---- killed before places were kept and not in the data, counts as outside.
+--- The database's lowest open world place for a mob, or nil.
+local function OutsideSpot(mobName)
+    local name = ns.Tracker.SplitKey(mobName)
+    local best
+    for _, source in ipairs(ns.DB:ByName()[name] or {}) do
+        if CREATURE_KINDS[ns.DB.KindOf(source)] and not source.searchOnly and not SourceInside(source)
+            and (not best or (source.minLevel or 0) < (best.minLevel or 0)) then
+            best = source
+        end
+    end
+    return best
+end
+
+--- Is `mobName` found only in dungeons and raids? Only when every place
+--- known for it is inside one: each place your kills of it were, and each
+--- place the database puts it. A mob you killed only inside a dungeon that
+--- the database also puts out in the open world counts as outside, as the
+--- Grind to 60 panel sends you there. A mob neither tells about, killed
+--- before places were kept and not in the data, counts as outside.
 function Rankings:InDungeon(mobName)
     local Spots = ns.Spots
     -- One zone's line is inside when its zone is.
     local name, zone = ns.Tracker.SplitKey(mobName)
     if zone then return Spots.IsInstance(zone) and true or false end
-    local places = ns.Tracker:Places(mobName)
-    if #places > 0 then
-        for _, place in ipairs(places) do
-            if not Spots.IsInstance(PlaceZone(place.name)) then return false end
-        end
-        return true
-    end
 
     local any = false
+    for _, place in ipairs(ns.Tracker:Places(mobName)) do
+        if not Spots.IsInstance(PlaceZone(place.name)) then return false end
+        any = true
+    end
     for _, source in ipairs(ns.DB:ByName()[name] or {}) do
         if CREATURE_KINDS[ns.DB.KindOf(source)] then
             if not SourceInside(source) then return false end
@@ -549,6 +561,7 @@ function Rankings:Entry(mobName)
     if value and self.VendorOnly() then value, details = self.AtVendor(value, details) end
     local summary = ns.Tracker:Summary(mobName)
     local spot = self:Spot(mobName)
+    if spot and self.OutsideOnly() and SourceInside(spot) then spot = OutsideSpot(mobName) or spot end
 
     local entry = {
         mob = mobName,
@@ -561,9 +574,18 @@ function Rankings:Entry(mobName)
     entry.level, entry.minLevel, entry.maxLevel = self:LevelFor(mobName, spot)
 
     -- Where you farm it beats where the database says it lives.
+    -- With "Outside dungeons only" ticked, an open world place goes first.
     local places = summary and summary.places
-    if places and places[1] then
-        entry.where = places[1].name
+    local place = places and places[1]
+    if place and self.OutsideOnly() then
+        place = nil
+        for _, each in ipairs(places) do
+            if not ns.Spots.IsInstance(PlaceZone(each.name)) then place = each break end
+        end
+        if not place and not (spot and not SourceInside(spot)) then place = places[1] end
+    end
+    if place then
+        entry.where = place.name
     elseif spot then
         local landmark = ns.DB:WhereText(spot)
         local zone = ns.Spots.Show(spot.zone)
