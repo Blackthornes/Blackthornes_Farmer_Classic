@@ -40,6 +40,9 @@ local MIN_GATHERS = 20
 -- enough that a cast from a minute ago cannot claim a corpse's loot.
 local GATHER_SECONDS = 10
 
+-- How soon after a strike goes through its loot window opens.
+local STRUCK_SECONDS = 2
+
 -- How long a node's name under the mouse still names the cast, for a client
 -- that sends the cast without saying what it was on.
 local HOVER_SECONDS = 8
@@ -264,6 +267,10 @@ function Gathering:OnCastSent(unit, target, castGUID, spellID)
     -- A name names one cast.
     self.hovered = nil
 
+    -- A second click while the first strike is under way: that one may still
+    -- go through, so its name is kept.
+    self.prior = self.cast
+
     self.cast = {
         kind = kind,
         node = node or UNNAMED[kind],
@@ -298,10 +305,14 @@ function Gathering:OnCastSucceeded(unit, castGUID, spellID)
 
     if cast and not cast.looted and (not cast.id or not id or cast.id == id) then
         cast.at = Now() or cast.at
+        self.struck = { kind = cast.kind, node = cast.node, at = cast.at }
         return
     end
 
-    self.cast = { kind = kind, node = UNNAMED[kind], id = id, at = Now() }
+    local prior = self.prior
+    local node = prior and id and prior.id == id and prior.node or UNNAMED[kind]
+    self.cast = { kind = kind, node = node, id = id, at = Now() }
+    self.struck = { kind = kind, node = node, at = self.cast.at }
 end
 
 --- A cast failed or was interrupted: a gather that never finished opens no
@@ -351,17 +362,18 @@ end
 --- The English skill each kind of node takes, turned round.
 local SKILL_KIND = { Mining = "ore", Herbalism = "herb" }
 
---- The herb or vein the open loot window is from: its name and kind, or nil.
--- Only a window whose sources are objects in the world and no creature.
+--- What the interact key picks, when the open loot window is its own: its
+--- name, and "ore" or "herb" when it is a vein or herb. Nil when the window
+--- is something else's: a chest opened beside a vein is no vein.
 function Gathering.WindowNode()
     local Containers, Sparkle = ns.Containers, ns.NodeSparkle
-    if not (Containers and Sparkle and Containers:IsObject()) then return nil end
-    if ns.Fishing and ns.Fishing:IsCatch() then return nil end
+    if not (Containers and Sparkle) then return nil end
 
     local name, guid = Containers:ObjectName()
-    if not name then return nil end
-    local kind = SKILL_KIND[Sparkle:NodeSkill(name, guid) or ""]
-    if kind then return name, kind end
+    if not (name and guid) then return nil end
+    for _, source in ipairs(ns.Harvest:LootSources()) do
+        if source == guid then return name, SKILL_KIND[Sparkle:NodeSkill(name, guid) or ""] end
+    end
 end
 
 --- Is the window being read a node's whose cast was lost?
@@ -369,16 +381,30 @@ end
 -- A vein takes several strikes. A second click whose cast failed, or another
 -- spell sent before the loot came, forgot the strike that went through, and
 -- the vein was counted as something opened, with no spot on the map (the
--- owner's report, 2026-12-21). The window's own object says what it is.
+-- owner's report, 2026-12-21). The window's own object says what it is, or
+-- else the strike that just went through (`struck`).
 -- Asked once a window, and only while one is being read.
 function Gathering:FromWindow()
     local reading = ns.Harvest.lootReading
     if not reading or reading.nodeAsked then return false end
     reading.nodeAsked = true
 
+    if not (ns.Containers and ns.Containers:IsObject()) then return false end
+    if ns.Fishing and ns.Fishing:IsCatch() then return false end
+
+    local now = Now()
     local name, kind = Gathering.WindowNode()
-    if not name then return false end
-    self.cast = { kind = kind, node = name, at = Now() }
+    if not name then
+        -- The client does not say which object it is: the strike that just
+        -- went through does.
+        local struck = self.struck
+        if struck and struck.at and now and now - struck.at <= STRUCK_SECONDS then
+            name, kind = struck.node, struck.kind
+        end
+    end
+    if not kind then return false end
+
+    self.cast = { kind = kind, node = name, at = now }
     return true
 end
 
@@ -941,7 +967,7 @@ end
 
 --- The window closed: the gather or the skin it belonged to is over.
 function Gathering:OnLootClosed()
-    if self.cast and self.cast.looted then self.cast = nil end
+    if self.cast and self.cast.looted then self.cast, self.struck = nil, nil end
     if self.skinning and self.skinning.looted then self.skinning = nil end
 end
 

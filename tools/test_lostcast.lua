@@ -121,6 +121,39 @@ Loot({ COPPER })
 suite.check("a strike with no name takes the vein's", Last() and Last().node == "Copper Vein",
     Last() and Last().node)
 
+-- The same two, on a client that names no object to interact with.
+for _, other in ipairs({ AUTO_SHOT, MINING }) do
+    clock = clock + 30
+    Face("Tin Vein")
+    soft = nil
+    local had = Spots()
+    id = Send(MINING, "Tin Vein")
+    if other == MINING then
+        second = Send(MINING, "Tin Vein")
+        Fire("UNIT_SPELLCAST_FAILED", "player", second, MINING)
+    end
+    clock = clock + 2
+    Fire("UNIT_SPELLCAST_SUCCEEDED", "player", id, MINING)
+    if other == AUTO_SHOT then Send(AUTO_SHOT, "Highperch Wyvern") end
+    Loot({ IRON })
+    suite.check("no object named: the strike is marked", Spots() == had + 1, Spots())
+    suite.check("by the vein's name", Last().node == "Tin Vein", Last().node)
+end
+
+-- A chest opened by hand while the interact key picks a vein beside it.
+clock = clock + 30
+Face("Iron Deposit")
+source = "GameObject-0-1-2-3-2843-77"
+do
+    local had, gathers = Spots(), node.gathers
+    Send(6478, "Battered Chest")
+    Loot({ LINEN })
+    suite.check("a chest beside a vein marks no vein", Spots() == had, Spots())
+    local pace = ns.db.gathering.pace["Thousand Needles|Iron Deposit"]
+    suite.check("nor goes in the vein's pace", pace and pace.items["Linen Cloth"] == nil)
+    node.gathers = gathers
+end
+
 -- A chest is still something opened.
 clock = clock + 30
 local before = Spots()
