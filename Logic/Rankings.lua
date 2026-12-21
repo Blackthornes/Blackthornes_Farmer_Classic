@@ -6,11 +6,13 @@
 -- ranked against each other:
 --
 --   measured   your own tally, MIN_KILLS kills or more, coin included;
---   estimate   the database's drop rates, one of each item, no coin.
+--   estimate   the database's drop rates, one of each item, plus the coin
+--              your kills gave for mobs of its level (Rankings.CoinNear).
 --
--- An estimate leaves coin out and assumes one of each drop, so it runs low; put
--- in one list with measured values it would sink below mobs that are worth
--- less. So each is ranked on its own, measured first.
+-- An estimate assumes one of each drop, and has no coin until you have
+-- killed mobs near its level, so it can run low; put in one list with
+-- measured values it would sink below mobs that are worth less. So each is
+-- ranked on its own, measured first.
 --
 -- A mob you have killed but not enough times to value, and with no estimate
 -- either, is not ranked at all. It is listed with how many kills it still
@@ -512,6 +514,29 @@ function Rankings:LeftOut(mobName)
     return self.OutsideOnly() and self:InDungeon(mobName)
 end
 
+--- The coin a kill gave you for mobs near this level range, or nil. It is
+--- the Grind to 60 panel's own number (LevelUp:ByLevel), so an estimate
+--- reads the same on both screens.
+function Rankings.CoinNear(low, high)
+    local LevelUp = ns.LevelUp
+    low = tonumber(low)
+    if not (low and LevelUp and LevelUp.ByLevel and LevelUp.Near) then return nil end
+    local ok, byLevel = pcall(LevelUp.ByLevel, LevelUp)
+    if not ok or type(byLevel) ~= "table" then return nil end
+    local coin = LevelUp.Near(byLevel.coin, math.floor((low + (tonumber(high) or low)) / 2))
+    return coin and coin > 0 and coin or nil
+end
+
+--- A worth and its details with `coin` added. A fresh details table; the
+--- one given is untouched. No coin gives them back as they are.
+function Rankings.WithCoin(value, details, coin)
+    if not coin then return value, details end
+    local kept = {}
+    for key, field in pairs(details) do kept[key] = field end
+    kept.coin = (tonumber(details.coin) or 0) + coin
+    return value + coin, kept
+end
+
 --- One entry for a mob, or nil when it is on no list.
 function Rankings:Entry(mobName)
     local Tracker = ns.Tracker
@@ -547,6 +572,10 @@ function Rankings:Entry(mobName)
 
     if value then
         entry.group = details.basis == "tally" and "measured" or "estimate"
+        if entry.group == "estimate" then
+            value, details = self.WithCoin(value, details, self.CoinNear(entry.minLevel, entry.maxLevel))
+            entry.value, entry.details = value, details
+        end
         entry.best = details.priced[1]
     elseif summary and summary.kills > 0 then
         -- Enough kills but nothing priced: it waits on prices, not kills.
