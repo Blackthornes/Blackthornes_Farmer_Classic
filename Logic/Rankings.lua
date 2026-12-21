@@ -507,7 +507,7 @@ function Rankings:InDungeon(mobName)
         any = true
     end
     for _, source in ipairs(ns.DB:ByName()[name] or {}) do
-        if CREATURE_KINDS[ns.DB.KindOf(source)] then
+        if CREATURE_KINDS[ns.DB.KindOf(source)] and not source.searchOnly then
             if not SourceInside(source) then return false end
             any = true
         end
@@ -553,6 +553,9 @@ end
 function Rankings:Entry(mobName)
     local Tracker = ns.Tracker
     if self.MineOnly() and Tracker and Tracker.MineOnly and not Tracker.mineOnly then
+        -- Coin by level is everyone's, as on the Grind to 60 panel: worked
+        -- out here, before only your own kills are read.
+        if ns.LevelUp and ns.LevelUp.ByLevel then pcall(ns.LevelUp.ByLevel, ns.LevelUp) end
         return Tracker:MineOnly(self.Entry, self, mobName)
     end
     local value, details = ns.Value:ForMob(mobName)
@@ -595,8 +598,9 @@ function Rankings:Entry(mobName)
     if value then
         entry.group = details.basis == "tally" and "measured" or "estimate"
         if entry.group == "estimate" then
-            value, details = self.WithCoin(value, details, self.CoinNear(entry.minLevel, entry.maxLevel))
-            entry.value, entry.details = value, details
+            local coin = self.CoinNear(entry.minLevel, entry.maxLevel)
+            value, details = self.WithCoin(value, details, coin)
+            entry.value, entry.details, entry.coinAdded = value, details, coin
         end
         entry.best = details.priced[1]
     elseif summary and summary.kills > 0 then

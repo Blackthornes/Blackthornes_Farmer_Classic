@@ -810,7 +810,12 @@ function GrindingUI:WorthText(mob)
         kept = ""
         self.worthCopper[mob.name] = -1
         if ok and type(value) == "number" then
-            kept = (details and details.basis == "tally" and "" or "~") .. ns.Value.Coins(value)
+            local tally = details and details.basis == "tally"
+            -- An estimate adds your coin for mobs of its level, as Rankings does.
+            if not tally and ns.Rankings and ns.Rankings.CoinNear then
+                value = value + (ns.Rankings.CoinNear(mob.minLevel, mob.maxLevel) or 0)
+            end
+            kept = (tally and "" or "~") .. ns.Value.Coins(value)
             self.worthCopper[mob.name] = value
         end
         self.worthKept[mob.name] = kept

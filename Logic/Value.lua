@@ -21,7 +21,8 @@
 --   1. your own tally, once a mob has MIN_KILLS kills -- measured amounts and
 --      coin, the real thing;
 --   2. the database's drop rates for that mob -- one of each item at its
---      rate, no coin, so an underestimate, and labelled as one.
+--      rate, no coin, so an underestimate, and labelled as one. (Rankings
+--      adds your coin for mobs of its level on top: Rankings.CoinNear.)
 -- Below that there is no value at all. A price times a guessed rate is a
 -- guess with a gold sign on it.
 

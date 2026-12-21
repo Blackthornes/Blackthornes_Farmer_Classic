@@ -86,4 +86,29 @@ local coinOnly, pricedLone = LevelUp:Estimate(lone, LevelUp:Context("gold", 20))
 check("coin alone stays unpriced in the panel", coinOnly and math.abs(coinOnly - 47) < 0.5 and pricedLone == false,
     tostring(coinOnly) .. " " .. tostring(pricedLone))
 
+-- Coin moves with kills of other mobs; the panel's kept estimate follows
+-- it without a price change, as the Rankings tab does.
+LevelUp.perKills = {}
+local before = LevelUp:Estimate(row, LevelUp:Context("gold", 20))
+Kill("Co Wolf", 20, 20, 147)          -- now 97 copper a kill on average
+LevelUp.byLevel = nil                 -- the minute is up
+local after = LevelUp:Estimate(row, LevelUp:Context("gold", 20))
+board = Rankings:Build()
+golem = Find(board.estimate, "Co Golem")
+check("the panel's estimate follows new coin", before and after and math.abs(after - (100 + 97)) < 0.5,
+    tostring(before) .. " -> " .. tostring(after))
+check("and still matches Rankings", golem and math.abs(after - golem.value) < 0.5,
+    tostring(after) .. " vs " .. tostring(golem and golem.value))
+
+-- The hover names the coin it adds.
+local lines = {}
+GameTooltip.AddLine = function(_, text) lines[#lines + 1] = text end
+GameTooltip.SetOwner = function() end
+GameTooltip.Show = function() end
+ns.UI:ShowMobTooltip(UIParent, "Co Golem", true, golem)
+local all = table.concat(lines, "\n")
+check("the hover has a coin line", all:find(ns.L["Coin"], 1, true) ~= nil, all)
+check("and says the coin is in it", all:find(ns.L["From the usual drop rates plus your coin at that level."], 1, true) ~= nil
+    and not all:find(ns.L["A guess from known drop rates. Coin not counted."], 1, true), all)
+
 suite.done()
