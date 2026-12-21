@@ -129,8 +129,10 @@ for _, other in ipairs({ AUTO_SHOT, MINING }) do
     local had = Spots()
     id = Send(MINING, "Tin Vein")
     if other == MINING then
-        second = Send(MINING, "Tin Vein")
-        Fire("UNIT_SPELLCAST_FAILED", "player", second, MINING)
+        for _ = 1, 3 do
+            second = Send(MINING, "Tin Vein")
+            Fire("UNIT_SPELLCAST_FAILED", "player", second, MINING)
+        end
     end
     clock = clock + 2
     Fire("UNIT_SPELLCAST_SUCCEEDED", "player", id, MINING)
@@ -139,6 +141,17 @@ for _, other in ipairs({ AUTO_SHOT, MINING }) do
     suite.check("no object named: the strike is marked", Spots() == had + 1, Spots())
     suite.check("by the vein's name", Last().node == "Tin Vein", Last().node)
 end
+
+-- A vein Farmer has no record of: the strike says it is ore.
+clock = clock + 30
+Face("Strange Lode")
+id = Send(MINING, "Strange Lode")
+clock = clock + 2
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", id, MINING)
+Send(AUTO_SHOT, "Highperch Wyvern")
+Loot({ IRON })
+suite.check("a vein not known yet is marked", Last().node == "Strange Lode" and Last().kind == "ore",
+    Last().node)
 
 -- A chest opened by hand while the interact key picks a vein beside it.
 clock = clock + 30
@@ -162,6 +175,16 @@ Loot({ LINEN })
 local chest = Gathering:Store()[Gathering.NodeKey("Thousand Needles", "Highperch", "Battered Chest")]
 suite.check("a chest is no node", chest and chest.kind == "container", chest and chest.kind)
 suite.check("and marks no node spot", Spots() == before, Spots())
+
+-- Even right after a strike that gave nothing.
+clock = clock + 30
+id = Send(MINING, "Iron Deposit")
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", id, MINING)
+Face("Battered Chest")
+Send(6478, "Battered Chest")
+clock = clock + 1
+Loot({ LINEN })
+suite.check("a chest right after a strike marks no spot", Spots() == before, Spots())
 
 -- A corpse looted while a vein is the nearest thing to interact with.
 clock = clock + 30

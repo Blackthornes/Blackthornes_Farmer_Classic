@@ -61,6 +61,8 @@ Gathering.sessionFrom = {}
 Gathering.recent = {}
 Gathering.clock = 0
 Gathering.sessionGathers = 0
+-- What each gathering cast was sent on, by its cast guid.
+Gathering.sentNames = {}
 
 --------------------------------------------------------------------------------
 -- Which casts are gathering
@@ -267,9 +269,10 @@ function Gathering:OnCastSent(unit, target, castGUID, spellID)
     -- A name names one cast.
     self.hovered = nil
 
-    -- A second click while the first strike is under way: that one may still
-    -- go through, so its name is kept.
-    self.prior = self.cast
+    -- More clicks while the first strike is under way: that one may still go
+    -- through, so the name each cast was on is kept until the gather ends.
+    local id = ns.Harvest.Readable(castGUID)
+    if id and node then self.sentNames[id] = node end
 
     self.cast = {
         kind = kind,
@@ -309,8 +312,7 @@ function Gathering:OnCastSucceeded(unit, castGUID, spellID)
         return
     end
 
-    local prior = self.prior
-    local node = prior and id and prior.id == id and prior.node or UNNAMED[kind]
+    local node = id and self.sentNames[id] or UNNAMED[kind]
     self.cast = { kind = kind, node = node, id = id, at = Now() }
     self.struck = { kind = kind, node = node, at = self.cast.at }
 end
@@ -394,12 +396,12 @@ function Gathering:FromWindow()
 
     local now = Now()
     local name, kind = Gathering.WindowNode()
-    if not name then
-        -- The client does not say which object it is: the strike that just
-        -- went through does.
+    if not kind and not (name and ns.NodeSparkle.IsChest(name)) then
+        -- The client does not say which object it is, or Farmer does not
+        -- know its name: the strike that just went through says.
         local struck = self.struck
         if struck and struck.at and now and now - struck.at <= STRUCK_SECONDS then
-            name, kind = struck.node, struck.kind
+            name, kind = name or struck.node, struck.kind
         end
     end
     if not kind then return false end
@@ -967,7 +969,9 @@ end
 
 --- The window closed: the gather or the skin it belonged to is over.
 function Gathering:OnLootClosed()
-    if self.cast and self.cast.looted then self.cast, self.struck = nil, nil end
+    if self.cast and self.cast.looted then
+        self.cast, self.struck, self.sentNames = nil, nil, {}
+    end
     if self.skinning and self.skinning.looted then self.skinning = nil end
 end
 
