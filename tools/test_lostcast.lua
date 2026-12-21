@@ -1,0 +1,152 @@
+-- Veins whose cast was lost before their loot came.
+--
+-- The owner's report, 2026-12-21: iron he had just mined was not marked on
+-- the map or minimap. His save counted the gathers but as something opened
+-- (Logic/Containers.lua), which marks no spot: a vein takes several strikes,
+-- and a second click whose cast failed, or another spell sent before the
+-- loot window, made Gathering forget the strike that did go through.
+--
+-- What matters: such a window is still the vein's, with its spot, its pace
+-- and its kind; a chest or a corpse never becomes a node; and a strike whose
+-- name was lost takes the vein's name, never a second "Mineral vein" marker.
+
+local env = dofile(lfs_cwd .. "/tools/testenv.lua")
+local suite = env.NewSuite("lostcast")
+
+local clock = 1000
+local ns = env.Load({ ui = true })
+local Gathering, Containers, Tracker = ns.Gathering, ns.Containers, ns.Tracker
+
+_G.GetTime = function() return clock end
+
+ns.Harvest:OnEnable()
+Tracker:OnEnable()
+ns.Fishing:OnEnable()
+Gathering:OnEnable()
+Containers:OnEnable()
+
+local fire = ns.eventFrame:GetScript("OnEvent")
+local function Fire(event, ...) fire(ns.eventFrame, event, ...) end
+
+local MINING, AUTO_SHOT = 2575, 75
+local IRON = { name = "Iron Ore", id = 2772 }
+local COPPER = { name = "Copper Ore", id = 2770 }
+local LINEN = { name = "Linen Cloth", id = 2589 }
+
+-- Where the player stands, and the object the interact key picks.
+local here = { x = 0.11, y = 0.35 }
+ns.Harvest.PlayerMapPosition = function() return 1441, here.x, here.y end
+
+local soft
+local realGUID, realName = _G.UnitGUID, _G.UnitName
+_G.UnitGUID = function(unit)
+    if unit == "softinteract" then return soft and soft.guid end
+    return realGUID(unit)
+end
+_G.UnitName = function(unit)
+    if unit == "softinteract" then return soft and soft.name end
+    return realName(unit)
+end
+
+local source
+_G.GetLootSourceInfo = function() return source, 1 end
+
+local casts, objects = 0, 0
+local function Send(spell, target)
+    casts = casts + 1
+    local id = "Cast-" .. casts
+    Fire("UNIT_SPELLCAST_SENT", "player", target, id, spell)
+    return id
+end
+
+--- Face a new object called `name`, standing somewhere new.
+local function Face(name)
+    objects = objects + 1
+    here.x = here.x + 0.05
+    soft = { name = name, guid = "GameObject-0-1-2-3-1735-" .. objects }
+    source = soft.guid
+end
+
+local function Loot(items)
+    env.world.loot = items
+    Fire("LOOT_READY")
+    Fire("LOOT_OPENED")
+    Fire("LOOT_CLOSED")
+end
+
+local function Spots() return #Gathering:Spots() end
+local function Last() return Gathering:Spots()[Spots()] end
+
+env.world.zone, env.world.subZone = "Thousand Needles", "Highperch"
+env.world.target = nil
+
+-- A second click on the vein: its cast fails before the first one's loot.
+Face("Iron Deposit")
+local id = Send(MINING, "Iron Deposit")
+clock = clock + 2
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", id, MINING)
+local second = Send(MINING, "Iron Deposit")
+Fire("UNIT_SPELLCAST_FAILED", "player", second, MINING)
+Loot({ IRON })
+suite.check("a vein clicked twice is marked", Spots() == 1, Spots())
+suite.check("by its name", Last() and Last().node == "Iron Deposit", Last() and Last().node)
+suite.check("as ore", Last() and Last().kind == "ore", Last() and Last().kind)
+suite.check("with its icon", Last() and Last().item == 2772, Last() and Last().item)
+local key = Gathering.NodeKey("Thousand Needles", "Highperch", "Iron Deposit")
+local node = Gathering:Store()[key]
+suite.check("counted once", node and node.gathers == 1, node and node.gathers)
+suite.check("as ore, not something opened", node and node.kind == "ore", node and node.kind)
+suite.check("the gather ends with its window", not Gathering:IsGathering())
+
+-- Another spell sent between the strike and its loot.
+clock = clock + 30
+Face("Iron Deposit")
+id = Send(MINING, "Iron Deposit")
+clock = clock + 2
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", id, MINING)
+Send(AUTO_SHOT, "Highperch Wyvern")
+Loot({ IRON })
+suite.check("a shot fired before the loot: still marked", Spots() == 2, Spots())
+suite.check("and counted", node and node.gathers == 2, node and node.gathers)
+
+-- The strike's name lost: the window names the vein.
+clock = clock + 30
+Face("Copper Vein")
+id = Send(MINING, "Copper Vein")
+second = Send(MINING, "Copper Vein")
+Fire("UNIT_SPELLCAST_FAILED", "player", second, MINING)
+clock = clock + 2
+Fire("UNIT_SPELLCAST_SUCCEEDED", "player", id, MINING)
+Loot({ COPPER })
+suite.check("a strike with no name takes the vein's", Last() and Last().node == "Copper Vein",
+    Last() and Last().node)
+
+-- A chest is still something opened.
+clock = clock + 30
+local before = Spots()
+Face("Battered Chest")
+Loot({ LINEN })
+local chest = Gathering:Store()[Gathering.NodeKey("Thousand Needles", "Highperch", "Battered Chest")]
+suite.check("a chest is no node", chest and chest.kind == "container", chest and chest.kind)
+suite.check("and marks no node spot", Spots() == before, Spots())
+
+-- A corpse looted while a vein is the nearest thing to interact with.
+clock = clock + 30
+Face("Iron Deposit")
+env.world.target = { name = "Highperch Wyvern", level = 28, dead = true, guid = "Creature-0-1-2-3-4107-9" }
+source = env.world.target.guid
+Loot({ LINEN })
+suite.check("a corpse beside a vein is a kill",
+    Tracker:Store()["Highperch Wyvern"] and Tracker:Store()["Highperch Wyvern"].kills == 1)
+suite.check("and no gather", Spots() == before and node.gathers == 2, node and node.gathers)
+
+-- Paused: nothing is recorded.
+clock = clock + 30
+env.world.target = nil
+ns.db.harvestPaused = true
+Face("Iron Deposit")
+Loot({ IRON })
+suite.check("recording off marks nothing", Spots() == before, Spots())
+ns.db.harvestPaused = false
+
+suite.done()

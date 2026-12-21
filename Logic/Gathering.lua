@@ -338,12 +338,47 @@ end
 -- a herb picked beside a looted corpse is never that corpse's drop.
 function Gathering:IsGathering()
     local cast = self.cast
-    if not cast then return false end
+    if cast then
+        local now = Now()
+        -- No clock to hold it to: it lasts until its loot window closes.
+        if not (cast.at and now) then return true end
+        if now - cast.at <= GATHER_SECONDS then return true end
+    end
 
-    local now = Now()
-    if cast.at and now then return now - cast.at <= GATHER_SECONDS end
+    return self:FromWindow()
+end
 
-    -- No clock to hold it to: it lasts until its loot window closes.
+--- The English skill each kind of node takes, turned round.
+local SKILL_KIND = { Mining = "ore", Herbalism = "herb" }
+
+--- The herb or vein the open loot window is from: its name and kind, or nil.
+-- Only a window whose sources are objects in the world and no creature.
+function Gathering.WindowNode()
+    local Containers, Sparkle = ns.Containers, ns.NodeSparkle
+    if not (Containers and Sparkle and Containers:IsObject()) then return nil end
+    if ns.Fishing and ns.Fishing:IsCatch() then return nil end
+
+    local name, guid = Containers:ObjectName()
+    if not name then return nil end
+    local kind = SKILL_KIND[Sparkle:NodeSkill(name, guid) or ""]
+    if kind then return name, kind end
+end
+
+--- Is the window being read a node's whose cast was lost?
+--
+-- A vein takes several strikes. A second click whose cast failed, or another
+-- spell sent before the loot came, forgot the strike that went through, and
+-- the vein was counted as something opened, with no spot on the map (the
+-- owner's report, 2026-12-21). The window's own object says what it is.
+-- Asked once a window, and only while one is being read.
+function Gathering:FromWindow()
+    local reading = ns.Harvest.lootReading
+    if not reading or reading.nodeAsked then return false end
+    reading.nodeAsked = true
+
+    local name, kind = Gathering.WindowNode()
+    if not name then return false end
+    self.cast = { kind = kind, node = name, at = Now() }
     return true
 end
 
@@ -885,6 +920,12 @@ function Gathering:OnLoot()
 
     -- The same pause as the harvester: recording off means nothing recorded.
     if ns.db.harvestPaused then return end
+
+    -- A strike whose name was lost takes the name of the window's object.
+    if cast.node == UNNAMED[cast.kind] then
+        local name, kind = Gathering.WindowNode()
+        if name and kind == cast.kind then cast.node = name end
+    end
 
     local zone, location = ns.Harvest:Where()
     local items, quantities = ns.Tracker:LootedItems(true)

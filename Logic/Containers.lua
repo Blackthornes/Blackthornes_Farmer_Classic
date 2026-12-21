@@ -388,7 +388,8 @@ function Containers:OnCastSucceeded(unit, _, spellID)
     if Containers.IsBreakSpell(spellID) then self.breaking = { at = Now() } end
 end
 
---- The name of the object this window is from, or nil.
+--- The name of the object this window is from, or nil, and its guid when
+--- the client gave it.
 function Containers:ObjectName()
     -- The object in front of you, when the client calls it one.
     if type(UnitGUID) == "function" and type(UnitName) == "function" then
@@ -397,7 +398,7 @@ function Containers:ObjectName()
         if guid and guid:match("^GameObject%-") then
             local gotName, name = pcall(UnitName, "softinteract")
             name = gotName and ns.Harvest.Readable(name) or nil
-            if name then return name end
+            if name then return name, guid end
         end
     end
 
