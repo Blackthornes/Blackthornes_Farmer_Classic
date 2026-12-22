@@ -639,6 +639,19 @@ end
 -- Events
 --------------------------------------------------------------------------------
 
+--- Whether a rise in the bags now is loot: `away` while the bank, the mail,
+--- a vendor, the auction house or a trade is open or just closed, `quiet`
+--- while the bags still fill in. For a saved farm's run
+--- (Logic/SavedFarms.lua), which can loot with the crafting window open.
+function Goals:Holding()
+    local now = Now()
+    local away = now < (self.awayUntil or 0)
+    for kind in pairs(self.away) do
+        if kind ~= "craft" then away = true end
+    end
+    return away, now < (self.quietUntil or 0)
+end
+
 --- After login, a /reload or a loading screen: quiet while the bags fill in,
 --- then one read that can finish a goal they took to its number.
 function Goals:Settle()

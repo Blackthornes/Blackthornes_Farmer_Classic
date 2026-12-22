@@ -2063,8 +2063,9 @@ function Tracker:Celebrate(mobName)
     local summary = self:Summary(mobName)
     if not summary then return end
 
+    local shown = Tracker.ShowKey(summary.mob)
     local line = L.Format("Drop rates unlocked for %s after %d kills.",
-        Util.Colored("accent", summary.mob), summary.kills)
+        Util.Colored("accent", shown), summary.kills)
 
     local best = summary.items[1]
     if best then
@@ -2075,7 +2076,7 @@ function Tracker:Celebrate(mobName)
     end
 
     self:Fanfare(line,
-        { title = L["DROP RATES UNLOCKED"], subject = L.Format("%s  |  %d kills", summary.mob, summary.kills),
+        { title = L["DROP RATES UNLOCKED"], subject = L.Format("%s  |  %d kills", shown, summary.kills),
             key = "mob:" .. summary.mob })
 end
 
@@ -2088,9 +2089,10 @@ function Tracker:Champion(mobName)
     local summary = self:Summary(mobName)
     if not summary then return end
 
+    local shown = Tracker.ShowKey(summary.mob)
     self:Fanfare(L.Format("%d kills of %s! You're its champion now.", summary.kills,
-            Util.Colored("accent", summary.mob)),
-        { title = L["CHAMPION"], subject = L.Format("%s  |  %d kills", summary.mob, summary.kills),
+            Util.Colored("accent", shown)),
+        { title = L["CHAMPION"], subject = L.Format("%s  |  %d kills", shown, summary.kills),
             key = "mob:" .. summary.mob, champion = true },
         "champion")
 end
@@ -2122,10 +2124,11 @@ function Tracker:Bane(mobName, preview)
     local name = summary and summary.mob or mobName
     local kills = math.max(BANE_KILLS, summary and summary.kills or 0)
 
+    local shown = Tracker.ShowKey(name)
     self:Fanfare(L.Format("%d kills of %s! You're the bane of its kind now.", kills,
-            Util.Colored("accent", name)),
-        { title = L["BANE OF ITS KIND"], subject = L.Format("%s  |  %d kills", name, kills),
-            key = "mob:" .. name, bane = true, mob = name, kills = kills },
+            Util.Colored("accent", shown)),
+        { title = L["BANE OF ITS KIND"], subject = L.Format("%s  |  %d kills", shown, kills),
+            key = "mob:" .. name, bane = true, mob = Tracker.NameOf(name), kills = kills },
         "bane")
 end
 
@@ -2150,11 +2153,13 @@ function Tracker.BabyTalk(text)
     return (text:gsub("[rl]", "w"):gsub("[RL]", "W"))
 end
 
---- The words, banner and sound for each milestone kill.
-local function MilestoneShow(kind, name, kills)
-    local colored = Util.Colored("accent", name)
-    local subject = L.Format("%s  |  %d kills", name, kills)
-    local key = "mob:" .. name
+--- The words, banner and sound for each milestone kill of `mob`, the kill
+--- counter's key: its name, and its zone when the name is split by zone.
+local function MilestoneShow(kind, mob, kills)
+    local name, shown = Tracker.NameOf(mob), Tracker.ShowKey(mob)
+    local colored = Util.Colored("accent", shown)
+    local subject = L.Format("%s  |  %d kills", shown, kills)
+    local key = "mob:" .. mob
 
     if kind == CUTE_KILLS then
         local plural = ns.TrackerFX and ns.TrackerFX.Plural(name) or name
@@ -2245,9 +2250,10 @@ function Tracker:ChampionPreview()
     -- The voice line waits a while between plays; a test plays it now.
     if ns.TrackerFX then ns.TrackerFX.saidAt.champion = nil end
 
+    local shown = Tracker.ShowKey(mobName)
     self:Fanfare(L.Format("%d kills of %s! You're its champion now.", kills,
-            Util.Colored("accent", mobName)),
-        { title = L["CHAMPION"], subject = L.Format("%s  |  %d kills", mobName, kills),
+            Util.Colored("accent", shown)),
+        { title = L["CHAMPION"], subject = L.Format("%s  |  %d kills", shown, kills),
             key = "mob:" .. mobName, champion = true },
         "champion")
 end

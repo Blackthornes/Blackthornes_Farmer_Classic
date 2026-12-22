@@ -215,6 +215,18 @@ function Arrow:Aim(item, spot, keepZone)
     return true
 end
 
+--- After a /reload: a saved farm's mob and zone picked again, when the
+--- arrow is still out and still on that farm's goal. Brings no arrow back.
+function Arrow:Repick(item, mob, zone)
+    if not Arrow.IsOn() or self.grind or self.pinned or self.pinnedZone then return false end
+    if type(item) ~= "string" or type(zone) ~= "string" or zone == "" then return false end
+    if self:FollowStore()[ns.Goals:Owner() or "?"] ~= item then return false end
+    self.pinned = type(mob) == "string" and mob ~= "" and { name = mob, zone = zone } or nil
+    self.pinnedZone = zone
+    self:Changed(true)
+    return true
+end
+
 --- Farm a whole zone (a saved farm on Any Mob): the goal for `item`, with
 --- only the places in `zone` while it has any, nearest first. Moving on
 --- (right-click, or a spot checked) stays in the zone.

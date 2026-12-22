@@ -17,7 +17,8 @@
 -- clock goes back to ready. The panel's counts stay.
 --
 -- With the panel kept between sessions (`keepPanel`), Logic/Session.lua
--- carries the clock through a /reload or relog (`saved.timer`).
+-- carries the clock through a /reload or relog (`saved.timer`). A saved
+-- farm's run carries its own through a /reload (Carry).
 
 local _, ns = ...
 local L = ns.L
@@ -111,10 +112,11 @@ local function Haul()
 end
 
 --- What this run gathered: the panel's value and kills less what it had at
---- Start, never below nothing (a Clear panel mid-run starts it at zero).
+--- Start, never below nothing, on top of what was set aside before a Clear.
 function SessionTimer:Gained()
     local copper, kills = Haul()
-    return math.max(0, copper - (self.startCopper or 0)), math.max(0, kills - (self.startKills or 0))
+    return (self.bankedCopper or 0) + math.max(0, copper - (self.startCopper or 0)),
+        (self.bankedKills or 0) + math.max(0, kills - (self.startKills or 0))
 end
 
 --- Copper an hour for this run, or nil until `after` seconds are timed.
@@ -143,6 +145,7 @@ function SessionTimer:Start()
     self.started, self.pausedAt = Now(), nil
     self.reason, self.auto = nil, nil
     self.startCopper, self.startKills = Haul()
+    self.bankedCopper, self.bankedKills = nil, nil
     self:Changed()
     return true
 end
@@ -177,6 +180,7 @@ function SessionTimer:Reset()
     self.started, self.pausedAt = nil, nil
     self.reason, self.auto = nil, nil
     self.startCopper, self.startKills = nil, nil
+    self.bankedCopper, self.bankedKills = nil, nil
 end
 
 --- How the run went, for the Your Run card.
@@ -205,7 +209,15 @@ function SessionTimer:Stop()
     return true, summary
 end
 
---- Clear panel empties the counts, so the run's start points go to zero.
+--- Clear panel is about to empty the counts (Session:Clear): what the run
+--- gathered so far is set aside, so its gold an hour keeps it.
+function SessionTimer:PanelClearing()
+    if self.state == "ready" then return end
+    self.bankedCopper, self.bankedKills = self:Gained()
+    self.startCopper, self.startKills = Haul()
+end
+
+--- Clear panel emptied the counts, so the run's start points go to zero.
 function SessionTimer:Cleared()
     if self.state == "ready" then return end
     self.startCopper, self.startKills = 0, 0
@@ -219,7 +231,20 @@ function SessionTimer:Snapshot()
     if self.state == "ready" then return nil end
     return { state = self.state, timed = self:Seconds(), paused = self:PausedSeconds(),
         reason = self.reason, auto = self.auto, startCopper = self.startCopper,
-        startKills = self.startKills }
+        startKills = self.startKills, bankedCopper = self.bankedCopper,
+        bankedKills = self.bankedKills }
+end
+
+--- The clock for a saved farm's run a /reload cuts through
+--- (Logic/SavedFarms.lua): all it gathered set aside, as the panel starts
+--- empty again. Restore counts on from whatever the panel holds then.
+function SessionTimer:Carry()
+    local saved = self:Snapshot()
+    if not saved then return nil end
+    saved.bankedCopper, saved.bankedKills = self:Gained()
+    saved.startCopper, saved.startKills = nil, nil
+    saved.carried = true
+    return saved
 end
 
 function SessionTimer:Restore(saved)
@@ -230,6 +255,9 @@ function SessionTimer:Restore(saved)
     self.paused = Number(saved.paused) or 0
     self.startCopper = Number(saved.startCopper) or 0
     self.startKills = Number(saved.startKills) or 0
+    if saved.carried == true then self.startCopper, self.startKills = Haul() end
+    self.bankedCopper = Number(saved.bankedCopper)
+    self.bankedKills = Number(saved.bankedKills)
     if self.state == "timing" then
         self.started, self.pausedAt = Now(), nil
         self.reason, self.auto = nil, nil
