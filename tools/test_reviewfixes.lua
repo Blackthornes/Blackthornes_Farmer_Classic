@@ -144,10 +144,8 @@ Bags(21)
 -- Count the Bank ticked mid-run adds no loot.
 _G.C_Item.GetItemCount = function(item, bank) return (bags[item] or 0) + (bank and 10 or 0) end
 ns.Goals:SetCountsBank(true)
-Bags(21)
 Bags(23)
 ns.Goals:SetCountsBank(false)
-Bags(23)
 -- Looted right after the crafting window shuts.
 Fire(ns, "TRADE_SKILL_SHOW")
 Fire(ns, "TRADE_SKILL_CLOSE")

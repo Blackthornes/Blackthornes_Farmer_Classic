@@ -590,12 +590,12 @@ function SavedFarms:CountBags(ending)
     if not have then return end
     -- Count the Bank ticked or unticked mid-run changes the count, not the
     -- loot.
+    local away, quiet = ns.Goals:Holding()
     local bank = ns.Goals:CountsBank()
     if bank ~= active.bank then
-        active.bank, active.last = bank, have
+        if not quiet then active.bank, active.last = bank, have end
         return
     end
-    local away, quiet = ns.Goals:Holding()
     if quiet and have < (active.last or 0) then return end
     if quiet and not away and not ending then return end
     if not away and have > (active.last or 0) then
