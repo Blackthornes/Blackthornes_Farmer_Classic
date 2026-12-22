@@ -645,7 +645,7 @@ end
 --- (Logic/SavedFarms.lua), which can loot with the crafting window open.
 function Goals:Holding()
     local now = Now()
-    local away = now < (self.awayUntil or 0)
+    local away = now < (self.movedUntil or 0)
     for kind in pairs(self.away) do
         if kind ~= "craft" then away = true end
     end
@@ -699,6 +699,7 @@ end
 function Goals:WindowClosed(kind)
     self.away[kind] = nil
     self.awayUntil = Now() + AWAY_GRACE
+    if kind ~= "craft" then self.movedUntil = self.awayUntil end
     -- Whatever moved while it was open is already counted; read the
     -- bags once more so the next loot is measured from here.
     self:Update(true)

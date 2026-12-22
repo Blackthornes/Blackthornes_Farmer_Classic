@@ -522,6 +522,7 @@ function SavedFarms:Start(id)
 
     self.run = {
         id = farm.id, guid = guid, started = Now(), got = 0, last = have,
+        bank = ns.Goals and ns.Goals:CountsBank(),
         kills = KillsNow(), copper = SessionCopper(), timer = timer,
     }
     Say(L.Format("Started your %s farm.", Util.ColorItemOr("accent", farm.item or farm.name, nil, farm.name)))
@@ -579,14 +580,23 @@ end
 --- Counts what the run's item gained in the bags since the last look. What
 --- goes out (mailed, sold, banked) takes nothing off it, and what comes out
 --- of the mail or the bank adds nothing. `ending` counts even while the bags
---- still fill in: a count that is not whole yet only adds too little.
+--- still fill in; a count that is not whole yet never lowers `last`, or the
+--- full bags after it would read as loot.
 function SavedFarms:CountBags(ending)
     local active = self.run
     local farm = active and self:Find(active.id)
     if not (farm and farm.item and farm.how ~= "kills" and ns.Goals) then return end
     local have = ns.Goals:Have(farm.item)
     if not have then return end
+    -- Count the Bank ticked or unticked mid-run changes the count, not the
+    -- loot.
+    local bank = ns.Goals:CountsBank()
+    if bank ~= active.bank then
+        active.bank, active.last = bank, have
+        return
+    end
     local away, quiet = ns.Goals:Holding()
+    if quiet and have < (active.last or 0) then return end
     if quiet and not away and not ending then return end
     if not away and have > (active.last or 0) then
         active.got = (active.got or 0) + have - (active.last or 0)
@@ -758,6 +768,7 @@ function SavedFarms:EndForLogout(guid)
     local T = ns.SessionTimer
     local waiting = {
         id = active.id, at = Now(), timed = RunSeconds(active), got = active.got, last = active.last,
+        bank = active.bank,
         kills = active.kills,
         banked = (active.banked or 0) + math.max(0, SessionCopper() - (active.copper or 0)),
         timer = active.timer and T and T.Carry and T:Carry() or nil,
@@ -804,6 +815,7 @@ function SavedFarms:CarryOn()
     self.run = {
         id = farm.id, guid = guid, started = Now(), timed = tonumber(waiting.timed) or 0,
         got = tonumber(waiting.got) or 0, last = tonumber(waiting.last) or 0,
+        bank = waiting.bank,
         kills = tonumber(waiting.kills) or 0, banked = tonumber(waiting.banked) or 0,
         copper = SessionCopper(), timer = timer,
     }

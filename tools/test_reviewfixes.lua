@@ -132,6 +132,32 @@ Bags(21)
 F:End("stop")
 suite.check("a loading screen gives nothing toward it", F:Runs()[1].got == 1, F:Runs()[1].got)
 
+-- Nor does a count read before the bags are full, with the mail open or not.
+F:Start(farm.id)
+clock = clock + 100
+Fire(ns, "PLAYER_ENTERING_WORLD", false, false)
+Fire(ns, "MAIL_SHOW")
+Bags(0)
+Fire(ns, "MAIL_CLOSED")
+clock = clock + 100
+Bags(21)
+-- Count the Bank ticked mid-run adds no loot.
+_G.C_Item.GetItemCount = function(item, bank) return (bags[item] or 0) + (bank and 10 or 0) end
+ns.Goals:SetCountsBank(true)
+Bags(21)
+Bags(23)
+ns.Goals:SetCountsBank(false)
+Bags(23)
+-- Looted right after the crafting window shuts.
+Fire(ns, "TRADE_SKILL_SHOW")
+Fire(ns, "TRADE_SKILL_CLOSE")
+clock = clock + 1
+Bags(26)
+clock = clock + 100
+F:End("stop")
+_G.C_Item.GetItemCount = function(item) return bags[item] or 0 end
+suite.check("nor the bags filling in, nor the bank counted", F:Runs()[1].got == 5, F:Runs()[1].got)
+
 --------------------------------------------------------------------------------
 -- 3. A /reload carries the run on
 --------------------------------------------------------------------------------
@@ -209,8 +235,12 @@ Fire(fresh, "PLAYER_LOGOUT")
 local again = Relog(fresh.db, false)
 suite.check("the tenth run comes back while the run goes on", again.SavedFarms.run ~= nil
     and #again.SavedFarms:Runs() == 10 and again.SavedFarms:Runs()[10].at == oldest)
--- A second /reload, then a quick stop.
+-- A second /reload before the bags are full, then a quick stop.
+again.Goals.quietUntil = clock + 5
+local full = bags[SILK]
+bags[SILK] = 0
 Fire(again, "PLAYER_LOGOUT")
+bags[SILK] = full
 local twice = Relog(again.db, false)
 suite.check("a second /reload too", twice.SavedFarms.run ~= nil and #twice.SavedFarms:Runs() == 10
     and twice.SavedFarms:Runs()[10].at == oldest)
