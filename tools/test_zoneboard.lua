@@ -319,6 +319,35 @@ ZoneBoard:CheckDone(ZONE)
 check("no banner while unticked", not FX.showing and #FX.queue == 0)
 ZoneBoard:SetBanner(true)
 
+-- Unlocked Banner off: no placard for an unlock or a new best, and the BEST
+-- rows still slide.
+do
+    local first = { entry = { name = "Wolf" } }
+    local second = { entry = { name = "Boar" } }
+    local function Placard(best)
+        FX:Close()
+        FX.queue = {}
+        if ns.ZoneBoardUI then ns.ZoneBoardUI.shuffle = nil end
+        FX:Card(first.entry, first, best and ZONE or nil, best and second or nil)
+        return (FX.showing or #FX.queue > 0) and true or false
+    end
+    check("the unlocked banner starts on", ZoneBoard.UnlockedOn() and ns.db.zoneBoardUnlocked == nil)
+    check("an unlock shows its banner", Placard(false))
+    ZoneBoard:SetUnlocked(false)
+    check("off is saved", ns.db.zoneBoardUnlocked == false)
+    check("no banner for an unlock", not Placard(false))
+    check("no banner for a new best", not Placard(true))
+    check("the BEST rows still slide", ns.ZoneBoardUI.shuffle == "Wolf")
+    ns.db.trackerCelebrate = false
+    check("none with Drop Rates Unlocked off too", not Placard(true))
+    ns.db.trackerCelebrate = nil
+    ZoneBoard:SetUnlocked(true)
+    check("on again, it shows", ns.db.zoneBoardUnlocked == nil and Placard(true))
+    ns.ZoneBoardUI.shuffle = nil
+    FX:Close()
+    FX.queue = {}
+end
+
 -- Effects Off: no turn, no glow, and it shows then goes by itself.
 ns.db.zoneBoardDone = nil
 ns.db.trackerEffects = "off"

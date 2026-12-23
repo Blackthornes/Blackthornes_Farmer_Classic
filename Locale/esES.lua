@@ -2317,3 +2317,7 @@ L["No mobs match."] = "Ningún enemigo coincide."
 L["Pick Pocket"] = "Robar"
 L["YOURS"] = "TUYAS"
 L["a mob, a zone, a level, or a drop"] = "un enemigo, una zona, un nivel o un botín"
+
+-- An off switch for every window that opens by itself (2026-12-26)
+L["Unlocked Banner:"] = "Cartel de desbloqueo:"
+L["Goal Done Window:"] = "Ventana de objetivo cumplido:"

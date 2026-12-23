@@ -26,6 +26,7 @@
 -- Saved, account wide, never rename them:
 --   zoneBoard          true on, nil or false off (off until ticked)
 --   zoneBoardBanner    nil on, false off (Zone Done Banner:)
+--   zoneBoardUnlocked  nil on, false off (Unlocked Banner:)
 --   zoneBoardNear      nil on, false off (Near Me First:)
 --   zoneBoardShowDone  true when Show Finished: is ticked
 --   zoneBoardTab       "finish" or "best"
@@ -80,6 +81,7 @@ ZoneBoard.WARM = 5
 
 function ZoneBoard.IsOn() return ns.db and ns.db.zoneBoard == true or false end
 function ZoneBoard.BannerOn() return not (ns.db and ns.db.zoneBoardBanner == false) end
+function ZoneBoard.UnlockedOn() return not (ns.db and ns.db.zoneBoardUnlocked == false) end
 function ZoneBoard.NearFirst() return not (ns.db and ns.db.zoneBoardNear == false) end
 function ZoneBoard.ShowDone() return ns.db and ns.db.zoneBoardShowDone == true or false end
 
@@ -108,6 +110,11 @@ end
 function ZoneBoard:SetBanner(on)
     if not ns.db then return end
     if on then ns.db.zoneBoardBanner = nil else ns.db.zoneBoardBanner = false end
+end
+
+function ZoneBoard:SetUnlocked(on)
+    if not ns.db then return end
+    if on then ns.db.zoneBoardUnlocked = nil else ns.db.zoneBoardUnlocked = false end
 end
 
 function ZoneBoard:SetNearFirst(on)

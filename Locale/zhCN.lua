@@ -2311,3 +2311,7 @@ L["No mobs match."] = "没有匹配的怪物。"
 L["Pick Pocket"] = "搜索"
 L["YOURS"] = "你的"
 L["a mob, a zone, a level, or a drop"] = "怪物、区域、等级或掉落"
+
+-- An off switch for every window that opens by itself (2026-12-26)
+L["Unlocked Banner:"] = "解锁横幅："
+L["Goal Done Window:"] = "目标完成窗口："

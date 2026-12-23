@@ -2318,3 +2318,7 @@ L["No mobs match."] = "Нет подходящих противников."
 L["Pick Pocket"] = "Обшаривание карманов"
 L["YOURS"] = "ТВОИ"
 L["a mob, a zone, a level, or a drop"] = "противник, зона, уровень или добыча"
+
+-- An off switch for every window that opens by itself (2026-12-26)
+L["Unlocked Banner:"] = "Баннер «Открыто»:"
+L["Goal Done Window:"] = "Окно «Цель выполнена»:"

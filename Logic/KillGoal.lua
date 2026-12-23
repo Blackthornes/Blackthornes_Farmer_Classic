@@ -372,6 +372,16 @@ function KillGoal:Keep(goal)
     if record then record.last = self:Summary(goal) end
 end
 
+--- Does the Goal Done! window open by itself ("Goal Done Window:")? Saved
+--- as `killGoalWindow`, nil on, false off; never rename it. The Summary
+--- button and /farm killgoal summary open it either way.
+function KillGoal.WindowOn() return not (ns.db and ns.db.killGoalWindow == false) end
+
+function KillGoal:SetWindow(on)
+    if not ns.db then return end
+    if on then ns.db.killGoalWindow = nil else ns.db.killGoalWindow = false end
+end
+
 --- A goal just reached its number: a line in chat, the goal sound and the
 --- summary.
 function KillGoal:Finished(goal)
@@ -384,7 +394,7 @@ function KillGoal:Finished(goal)
         pcall(PlaySound, 888, "Master")
     end
 
-    if ns.KillGoalUI then pcall(ns.KillGoalUI.ShowSummary, ns.KillGoalUI) end
+    if ns.KillGoalUI and KillGoal.WindowOn() then pcall(ns.KillGoalUI.ShowSummary, ns.KillGoalUI) end
 end
 
 --------------------------------------------------------------------------------

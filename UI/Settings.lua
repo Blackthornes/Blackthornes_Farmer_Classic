@@ -1623,6 +1623,12 @@ function SettingsUI:BuildMapPage()
     controls.killGoal = CommandButton(killGoalRow, L["Open"], "killgoal", 64)
     controls.killGoalSummary = CommandButton(killGoalRow, L["Summary"], "killgoal summary", 64, CONTROL_X + 70)
 
+    local goalDoneRow = pages:Row("map", 2, L["Goal Done Window:"], nil)
+    controls.killGoalWindow = Widgets.CreateCheckbox(goalDoneRow, L["On"], function(checked)
+        if ns.KillGoal then ns.KillGoal:SetWindow(checked) end
+    end, true)
+    controls.killGoalWindow:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     local bankRow = pages:Row("map", 2, L["Count the Bank:"],
         L["Goals count your bank as well as your bags."])
 
@@ -1754,6 +1760,12 @@ function SettingsUI:BuildMapPage()
     controls.zoneBoard:SetPoint("TOPLEFT", CONTROL_X, -2)
     controls.zoneBoardShow = CommandButton(zoneBoardRow, L["Show"], "zone", 64, CONTROL_X + 70)
     controls.zoneBoardReset = CommandButton(zoneBoardRow, L["Reset"], "zone reset", 64, CONTROL_X + 140)
+
+    local unlockedRow = pages:Row("map", 2, L["Unlocked Banner:"], nil)
+    controls.zoneBoardUnlocked = Widgets.CreateCheckbox(unlockedRow, L["On"], function(checked)
+        if ns.ZoneBoard then ns.ZoneBoard:SetUnlocked(checked) end
+    end, true)
+    controls.zoneBoardUnlocked:SetPoint("TOPLEFT", CONTROL_X, -2)
 
     local zoneDoneRow = pages:Row("map", 2, L["Zone Done Banner:"], nil)
     controls.zoneBoardBanner = Widgets.CreateCheckbox(zoneDoneRow, L["On"], function(checked)
@@ -2063,6 +2075,9 @@ function SettingsUI:Refresh()
     if controls.mapButton then controls.mapButton:SetChecked(db.mapButton ~= false) end
     controls.markersMine:SetChecked(db.markersMyProfessions ~= false)
     controls.heatWorld:SetChecked(db.heatWorld == true)
+    if controls.killGoalWindow and ns.KillGoal and ns.KillGoal.WindowOn then
+        controls.killGoalWindow:SetChecked(ns.KillGoal.WindowOn())
+    end
     controls.heatMinimap:SetChecked(db.heatMinimap == true)
     controls.heatLevel:SetValue(ns.Heat:Level(), true)
     if controls.zoneBoard and ns.ZoneBoard then
@@ -2070,6 +2085,10 @@ function SettingsUI:Refresh()
         controls.zoneBoard:SetChecked(zoneOn)
         controls.zoneBoardBanner:SetChecked(ns.ZoneBoard.BannerOn())
         controls.zoneBoardBanner:SetDisabled(not zoneOn)
+        if controls.zoneBoardUnlocked then
+            controls.zoneBoardUnlocked:SetChecked(ns.ZoneBoard.UnlockedOn())
+            controls.zoneBoardUnlocked:SetDisabled(not zoneOn)
+        end
         local target = ns.ZoneBoardTarget
         if target and controls.zoneBoardTarget then
             local targetOn = target.IsOn()
