@@ -414,6 +414,7 @@ function DB:RemoveItem(item)
     -- With no rows left it is in no list of the index.
     local fresh = IndexFresh(self) and #item.sources == 0
     self.items[key] = nil
+    item.rank = nil -- so a row put on it later joins no index
     for index, name in ipairs(self.order) do
         if name == key then
             table.remove(self.order, index)
