@@ -67,6 +67,43 @@ suite.check("the item's rate counts every suffix", rows[1] and math.abs(rows[1].
 local plain = { corpses = 5, items = { ["Linen Cloth"] = { corpses = 3, count = 3, id = 2589 } } }
 suite.check("a record with no suffix is read as it is", Harvest:GroupedItems(plain) == plain.items)
 
+-- Skinned after it was looted: the same corpse, one more item.
+do
+    local kept = {}
+    for _, name in ipairs({ "GetNumLootItems", "GetLootSlotInfo", "GetLootSlotLink", "GetLootSourceInfo" }) do
+        kept[name] = _G[name]
+    end
+    local real = { Corpse = Harvest.Corpse, Where = Harvest.Where, IsNodeLoot = Harvest.IsNodeLoot,
+        Capabilities = Harvest.Capabilities, enabled = Harvest.enabled }
+    local guid, loot = "Creature-0-1-2-3-94-77", nil
+    Harvest.enabled = true
+    Harvest.Corpse = function() return "Defias Pillager", 14, guid end
+    Harvest.Where = function() return "Westfall", "Moonbrook" end
+    Harvest.IsNodeLoot = function() return false end
+    Harvest.Capabilities = function() return { usable = true, lootSlotLink = true } end
+    _G.GetNumLootItems = function() return #loot end
+    _G.GetLootSlotInfo = function(slot) return nil, loot[slot][1], 1 end
+    _G.GetLootSlotLink = function(slot) return "item:" .. loot[slot][2] end
+    _G.GetLootSourceInfo = function() return guid, 1 end
+
+    loot = { { "Lead Band of the Owl", BAND } }
+    Harvest:RecordCorpse()
+    suite.check("the band is found", #Harvest:ForItem("Lead Band") == 2, #Harvest:ForItem("Lead Band"))
+    loot = { { "Light Leather", 2318 } }
+    Harvest:RecordCorpse()
+    local leather = Harvest:ForItem("Light Leather")
+    suite.check("what a later look at the corpse gives is found too", #leather == 1
+        and leather[1].record.corpses == 1, #leather)
+
+    for name, value in pairs(real) do Harvest[name] = value end
+    for _, name in ipairs({ "GetNumLootItems", "GetLootSlotInfo", "GetLootSlotLink", "GetLootSourceInfo" }) do
+        _G[name] = kept[name]
+    end
+    for key, held in pairs(Harvest.records) do
+        if held.mob == "Defias Pillager" then Harvest.records[key] = nil end
+    end
+end
+
 local export = Harvest:ExportItem("Lead Band")
 suite.check("the export names the item once", export and export:find('name = "Lead Band"', 1, true) ~= nil)
 suite.check("with every suffix's corpses", export and export:find("6 of 100 corpses", 1, true) ~= nil)

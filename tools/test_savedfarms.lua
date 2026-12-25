@@ -346,6 +346,16 @@ UI:OpenBox({})
 UI:PickTop("silk")
 UI:ItemTyped("Silk Clo")
 suite.check("a part name leaves Zone: empty", #UI.box.zoneChoices == 0)
+UI:CloseBox()
+-- The item changed to one no zone is known for: Zone: shows "--", and the
+-- first item's zone is not saved with it.
+UI:OpenBox({ item = "Silk Cloth", zone = "Westfall", how = "spot" })
+UI.box.item:SetText("Zzz Nothing")
+UI:ItemTyped("Zzz Nothing")
+suite.check("an item with no known zone saves without one", #UI.box.zoneChoices == 0
+    and UI:BoxFields().zone == nil, UI:BoxFields().zone)
+UI:CloseBox()
+UI:OpenBox({})
 UI:PickTop("silk clo")
 suite.check("Enter takes the best match", UI.box.item:GetText() == "Silk Cloth" and #UI.box.zoneChoices > 0)
 UI:CloseBox()

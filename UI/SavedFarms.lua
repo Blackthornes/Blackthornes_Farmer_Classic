@@ -1082,7 +1082,6 @@ function SavedFarmsUI:OpenBox(farm, editID)
     local box = self:BuildBox()
     self.editID = editID
     self.boxPage = farm.page
-    self.boxZone = farm.zone
     box.note:SetText("")
     box.name:SetText(farm.name or farm.item or "")
     box.item:SetText(farm.item or "")
@@ -1109,11 +1108,7 @@ function SavedFarmsUI:BoxFields()
         how = box.how:GetValue(), daily = box.daily.checked, page = self.boxPage,
     }
     local choice = box.zoneChoices and box.zoneChoices[box.zone:GetValue()]
-    if choice then
-        fields.zone = choice.zone
-    elseif self.boxZone then
-        fields.zone = self.boxZone
-    end
+    if choice then fields.zone = choice.zone end
     local mob = box.mob:IsEnabled() and box.mobChoices and box.mobChoices[box.mob:GetValue()]
     if fields.zone and mob then fields.mob = mob.mob end
     return fields

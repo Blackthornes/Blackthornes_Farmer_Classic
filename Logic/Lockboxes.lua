@@ -427,8 +427,15 @@ function Lockboxes:AllRows()
         row.zone = row.zone and ns.Spots.English(row.zone) or row.zone
         local wide = ("%s|%s|%s|%s"):format(row.how, row.mob, tostring(row.zone), tostring(row.box))
         local key = wide .. "|" .. tostring(row.location)
-        if seen[key] or (row.got == nil and shown[wide]) then return end
-        seen[key], shown[wide] = true, true
+        local same = seen[key]
+        if same and same.got and row.got then
+            -- Two mob IDs of one name in one place are one row to you.
+            same.got, same.of = same.got + row.got, (same.of or 0) + (row.of or 0)
+            if row.minLevel then same.minLevel = math.min(same.minLevel or row.minLevel, row.minLevel) end
+            if row.maxLevel then same.maxLevel = math.max(same.maxLevel or row.maxLevel, row.maxLevel) end
+        end
+        if same or (row.got == nil and shown[wide]) then return end
+        seen[key], shown[wide] = row, true
         rows[#rows + 1] = row
     end
 

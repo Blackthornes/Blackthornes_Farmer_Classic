@@ -875,4 +875,29 @@ do
     env.world.position = { 0.45, 0.50 }
 end
 
+-- The game won't say who is playing: the goal picked is followed, and
+-- nothing is saved under a key every character would read.
+do
+    local realOwner, kept = ns.Goals.Owner, ns.db.arrowFollow
+    ns.db.arrowFollow = {}
+    ns.Goals.Owner = function() return nil end
+    local open = Arrow:OpenGoals()
+    local picked = open[#open].item
+    suite.check("a goal can be picked", #open > 1 and Arrow:Follow(picked) == true, #open)
+    suite.check("with no GUID nothing is saved", next(ns.db.arrowFollow) == nil, next(ns.db.arrowFollow))
+    suite.check("the arrow still follows it", Arrow:Goal().item == picked, Arrow:Goal().item)
+    ns.Goals.Owner, ns.db.arrowFollow = realOwner, kept
+end
+
+-- The arrow takes no clicks, so its line never tells the player to click.
+do
+    local real, said = ns.Print, ""
+    ns.Print = function(text) said = said .. " " .. tostring(text) end
+    Arrow:SetOn(false)
+    ns.HandleSlash("arrow on")
+    ns.Print = real
+    suite.check("the arrow's line names the goal and no click", said:find("following", 1, true) ~= nil
+        and not said:lower():find("click", 1, true), said)
+end
+
 suite.done()

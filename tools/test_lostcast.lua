@@ -159,12 +159,17 @@ Face("Iron Deposit")
 source = "GameObject-0-1-2-3-2843-77"
 do
     local had, gathers = Spots(), node.gathers
+    local linen = node.items["Linen Cloth"]
     Send(6478, "Battered Chest")
     Loot({ LINEN })
     suite.check("a chest beside a vein marks no vein", Spots() == had, Spots())
     local pace = ns.db.gathering.pace["Thousand Needles|Iron Deposit"]
     suite.check("nor goes in the vein's pace", pace and pace.items["Linen Cloth"] == nil)
-    node.gathers = gathers
+    suite.check("nor counts as a gather of the vein", node.gathers == gathers
+        and node.items["Linen Cloth"] == linen, node.gathers)
+    local opened = Gathering:Store()[Gathering.NodeKey("Thousand Needles", "Highperch", "Battered Chest")]
+    suite.check("the chest has its own record", opened and opened.gathers == 1 and opened.items["Linen Cloth"] ~= nil,
+        opened and opened.gathers)
 end
 
 -- A chest is still something opened.

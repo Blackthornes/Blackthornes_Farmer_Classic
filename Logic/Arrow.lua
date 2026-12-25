@@ -128,6 +128,7 @@ function Arrow:SetOn(on, arrived)
             local okOwner, owner = pcall(ns.Goals.Owner, ns.Goals)
             if okOwner and owner then ns.db.arrowFollow[owner] = nil end
         end
+        self.unsaved = nil
         ClearMarker(self)
         -- Put away by the player, not on arrival: a Zone Board hunt ends too.
         if not arrived then EndHunt() end
@@ -167,8 +168,10 @@ end
 --- the first open one. Nil with none.
 function Arrow:Goal()
     local open = self:OpenGoals()
-    local store = self:FollowStore()
-    local wanted = store[ns.Goals:Owner() or "?"]
+    local store, owner = self:FollowStore(), ns.Goals:Owner()
+    -- Not sure who is playing: what was picked this session.
+    local wanted = self.unsaved
+    if owner then wanted = store[owner] end
     -- Picked before characters were named by GUID: kept under "Name-Realm".
     if wanted == nil and ns.Goals:OldOwner() then wanted = store[ns.Goals:OldOwner()] end
 
@@ -181,12 +184,20 @@ function Arrow:Goal()
     return open[1]
 end
 
+--- Keep the goal picked, under the character playing. When the game won't
+--- say who that is, for this session only: nothing is saved.
+function Arrow:KeepFollow(item)
+    local owner = ns.Goals:Owner()
+    if owner then self:FollowStore()[owner] = item end
+    self.unsaved = not owner and item or nil
+end
+
 --- Follow the goal for `item`. False when there is no open goal for it.
 function Arrow:Follow(item)
     local goal = type(item) == "string" and ns.Goals:Find(item)
     if not goal or goal.done then return false end
 
-    self:FollowStore()[ns.Goals:Owner() or "?"] = goal.item
+    self:KeepFollow(goal.item)
     self.grind = nil
     EndHunt()
     if ns.ArrowUI and ns.ArrowUI.Claim then ns.ArrowUI:Claim() end
@@ -220,7 +231,8 @@ end
 function Arrow:Repick(item, mob, zone)
     if not Arrow.IsOn() or self.grind or self.pinned or self.pinnedZone then return false end
     if type(item) ~= "string" or type(zone) ~= "string" or zone == "" then return false end
-    if self:FollowStore()[ns.Goals:Owner() or "?"] ~= item then return false end
+    local owner = ns.Goals:Owner()
+    if not owner or self:FollowStore()[owner] ~= item then return false end
     self.pinned = type(mob) == "string" and mob ~= "" and { name = mob, zone = zone } or nil
     self.pinnedZone = zone
     self:Changed(true)
@@ -1100,8 +1112,7 @@ local function Status()
     if Arrow.IsOn() then
         local goal = Arrow:Goal()
         if goal then
-            ns.Print(L.Format("goal arrow on, following %s. Click it for the next goal, right-click for the next place.",
-                Util.ColorItemOr("accent", goal.item)))
+            ns.Print(L.Format("goal arrow on, following %s.", Util.ColorItemOr("accent", goal.item)))
         else
             ns.Print(L["goal arrow on. It shows once you set a goal: /farm goal Copper Ore 40."])
         end
