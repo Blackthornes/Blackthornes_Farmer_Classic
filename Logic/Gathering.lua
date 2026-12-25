@@ -476,6 +476,8 @@ function Gathering:Record(zone, location, node, kind, items, quantities, coords)
         if type(item) ~= "table" then
             item = { gathers = 0, count = 0 }
             entry.items[name] = item
+            -- What a node gives has a new item (UI/NodeSparkle.lua).
+            Gathering.newItems = (Gathering.newItems or 0) + 1
         end
 
         local quantity = quantities and quantities[name] or 1

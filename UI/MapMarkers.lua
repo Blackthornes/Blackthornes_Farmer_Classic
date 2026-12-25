@@ -92,6 +92,7 @@ end
 function MapMarkers:SetWorld(on)
     ns.db.markersWorld = on and true or false
     self:Refresh()
+    if ns.MapToggle then ns.MapToggle:Paint() end
 end
 
 function MapMarkers:SetMinimap(on)

@@ -38,6 +38,7 @@ function GrindPins:SetOn(on)
     ns.db.grindPins = on and true or false
     self.drawnKey = nil
     if ns.SettingsUI then pcall(ns.SettingsUI.Refresh, ns.SettingsUI) end
+    if ns.MapToggle then ns.MapToggle:Paint() end
 end
 
 --- The camps to draw: what the Grind tab lists now.

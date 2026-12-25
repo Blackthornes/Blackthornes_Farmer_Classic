@@ -522,6 +522,9 @@ end
 function NodeSparkle:RestoreForLogout()
     local db = ns.db
     if not db or InCombat() then return false end
+    -- The Fishing line still out: its longer reach comes off first, or the
+    -- next login takes ours for the player's.
+    self:LowerReach()
     local saved = db.nodeSparkleCVars
     if type(saved) ~= "table" or next(saved) == nil then return true end
     local left = Left()
@@ -920,7 +923,7 @@ function NodeSparkle:QuestInTooltip()
 end
 
 -- What each gathered node gave, by node name in lower case, laid out again
--- only when the gathered nodes change.
+-- only when the gathered nodes change or one gives a new item.
 local nodeItems, nodeItemsKey = nil, nil
 
 --- Has an object called `name` given the player something an objective
@@ -929,7 +932,7 @@ function NodeSparkle:QuestByLoot(name)
     local gathering = ns.db and ns.db.gathering
     local nodes = type(gathering) == "table" and gathering.nodes
     if type(nodes) ~= "table" then return false end
-    local key = GatherCount()
+    local key = GatherCount() .. ":" .. tostring(ns.Gathering and ns.Gathering.newItems)
     if not nodeItems or nodeItemsKey ~= key then
         nodeItems, nodeItemsKey = {}, key
         for _, entry in pairs(nodes) do
