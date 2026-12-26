@@ -878,20 +878,10 @@ function UI:ShowMobTooltip(owner, mobName, colored, entry)
             Theme.Unpack("muted"))
     end
 
-    -- A Rankings estimate has your coin for mobs of its level in it.
-    local coin = details.basis ~= "tally" and tonumber(details.coin) or 0
-    if coin > 0 then
-        GameTooltip:AddLine(("  %s  %s"):format(L["Coin"], ns.Value.Coins(coin)), Theme.Unpack("muted"))
-    end
-    local note
-    if details.basis == "tally" then
-        note = L.Format("From your %d kills.", details.kills)
-    elseif coin > 0 then
-        note = L["From the usual drop rates plus your coin at that level."]
-    else
-        note = L["A guess from known drop rates. Coin not counted."]
-    end
-    GameTooltip:AddLine(note, Theme.Unpack("muted"))
+    GameTooltip:AddLine(details.basis == "tally"
+        and L.Format("From your %d kills.", details.kills)
+        or L["A guess from known drop rates. Coin not counted."],
+        Theme.Unpack("muted"))
     GameTooltip:Show()
 end
 
