@@ -3315,6 +3315,29 @@ function TrackerUI:ApplyFold()
     self.frame:SetHeight(HEADER)
 end
 
+function TrackerUI:IsFoldedAway()
+    return self.frame ~= nil and ns.FoldWindow ~= nil and ns.FoldWindow:IsFolded(self.frame)
+end
+
+-- The panel's key, on the game's Key Bindings page (Bindings.xml). No key is
+-- set for the player.
+_G.BINDING_NAME_BLACKTHORNESFARMER_KILLSLOOT = L["Open or Close Kills & Loot"]
+
+--- Open the panel, or close it when it is up. Folded into its round button
+--- counts as closed, so the key opens it. No chat line: the same key brings
+--- it back. The panel is never protected (UI/OpenButton.lua takes its button
+--- off it as a fight starts), so this works in a fight too.
+function TrackerUI:TogglePanel()
+    if type(ns.db) ~= "table" then return end
+    local folded = self:IsFoldedAway()
+    local open = ns.db.trackerHidden == true or folded
+    ns.db.trackerHidden = not open
+    if folded then ns.FoldWindow:Unfold(self.frame) end
+    self:Refresh()
+    -- An open Settings page shows the panel's switch: keep it in step.
+    if ns.SettingsUI and ns.SettingsUI.Refresh then ns.SettingsUI:Refresh() end
+end
+
 --- The goals panel hangs under this one until it is dragged, as wide as it
 --- is: follow it when it comes back, changes width or goes, so it never
 --- hangs under empty space.

@@ -179,8 +179,9 @@ end
 
 local function ItemID(name, id)
     if tonumber(id) then return tonumber(id) end
-    local item = ns.DB:GetItem(name)
-    return item and item.id or nil
+    -- As Kills & Loot asks: an item looted before the shipped data lists it
+    -- has a price too.
+    return ns.Value:ItemID(name)
 end
 
 --- What `items` ({ [name] = count }) are worth in copper, and whether any

@@ -182,6 +182,7 @@ end
 function Heat:SetWorld(on)
     ns.db.heatWorld = on and true or false
     Changed()
+    if ns.MapToggle then ns.MapToggle:Paint() end
 end
 
 function Heat:SetMinimap(on)
@@ -627,8 +628,11 @@ end
 
 local function OnOff(on) return on and L["on"] or L["off"] end
 
---- Who the glow is for, in words: one mob, "3 mobs", or every mob.
+--- Who the glow is for, in words: the item followed, one mob, "3 mobs", or
+--- every mob.
 function Heat.ForWhat()
+    local item = Heat:Item()
+    if item then return item end
     local names = Heat:MobNames()
     if #names > 1 then return L.Format("%d mobs", #names) end
     return names[1] or L["all mobs"]

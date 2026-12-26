@@ -453,4 +453,10 @@ suite.check("and both show on the continent", #wide == 2)
 C_Map.GetWorldPosFromMapPos, _G.CreateVector2D = realWorld, realVector
 Heat:SetMob(nil)
 
+-- /farm heat says what the glow is for: an item followed from a search row.
+Heat:SetItem("Lead Band")
+suite.check("an item's glow is said to be for the item", Heat.ForWhat() == "Lead Band", Heat.ForWhat())
+Heat:SetItem(nil)
+suite.check("with nothing picked it is every mob", Heat.ForWhat() == ns.L["all mobs"], Heat.ForWhat())
+
 suite.done()

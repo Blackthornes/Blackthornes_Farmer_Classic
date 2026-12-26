@@ -522,6 +522,9 @@ end
 function NodeSparkle:RestoreForLogout()
     local db = ns.db
     if not db or InCombat() then return false end
+    -- The Fishing line still out: its longer reach comes off first, or the
+    -- next login takes ours for the player's.
+    self:LowerReach()
     local saved = db.nodeSparkleCVars
     if type(saved) ~= "table" or next(saved) == nil then return true end
     local left = Left()
@@ -824,6 +827,26 @@ function NodeSparkle:NodeNeeds(name)
     return entry.skill, entry.need
 end
 
+--- The English skill a node named `name` needs: the data's, else what the
+--- player gathered there. Nil when none says.
+NodeSparkle.KIND_OF_NODE = { herb = "Herbalism", ore = "Mining" }
+function NodeSparkle:NodeSkill(name)
+    local skill = self:NodeNeeds(name)
+    if skill then return skill end
+    if type(name) ~= "string" or name == "" then return nil end
+    local key = name:lower()
+    local gathering = ns.db and ns.db.gathering
+    if type(gathering) == "table" and type(gathering.nodes) == "table" then
+        for _, entry in pairs(gathering.nodes) do
+            if type(entry) == "table" and type(entry.node) == "string" and entry.node:lower() == key then
+                local found = self.KIND_OF_NODE[entry.kind]
+                if found then return found end
+            end
+        end
+    end
+    return nil
+end
+
 -- Chests by the endings their names share (and the German word).
 NodeSparkle.CHEST_PATTERNS = { "Chest$", "Footlocker$", "Strongbox$", "Lockbox$", "Truhe$" }
 
@@ -920,7 +943,7 @@ function NodeSparkle:QuestInTooltip()
 end
 
 -- What each gathered node gave, by node name in lower case, laid out again
--- only when the gathered nodes change.
+-- only when the gathered nodes change or one gives a new item.
 local nodeItems, nodeItemsKey = nil, nil
 
 --- Has an object called `name` given the player something an objective
@@ -929,7 +952,7 @@ function NodeSparkle:QuestByLoot(name)
     local gathering = ns.db and ns.db.gathering
     local nodes = type(gathering) == "table" and gathering.nodes
     if type(nodes) ~= "table" then return false end
-    local key = GatherCount()
+    local key = GatherCount() .. ":" .. tostring(ns.Gathering and ns.Gathering.newItems)
     if not nodeItems or nodeItemsKey ~= key then
         nodeItems, nodeItemsKey = {}, key
         for _, entry in pairs(nodes) do

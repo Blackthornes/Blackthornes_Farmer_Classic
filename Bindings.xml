@@ -1,7 +1,11 @@
 <!-- Blackthornes Farmer: key bindings, under Options, Key Bindings, in the
      addon's own section (Blackthornes Farmer).
-     Names are set in UI/OneKeyFishing.lua. The client loads this file by
-     itself; it is not listed in the TOC. -->
+     Fish is named in UI/OneKeyFishing.lua, the Kills & Loot key in
+     UI/Tracker.lua. The client loads this file by itself; it is not listed
+     in the TOC. -->
 <Bindings>
     <Binding name="CLICK BlackthornesFarmerFishKey:LeftButton" category="BINDING_CATEGORY_BLACKTHORNESFARMER"/>
+    <Binding name="BLACKTHORNESFARMER_KILLSLOOT" category="BINDING_CATEGORY_BLACKTHORNESFARMER">
+        if BlackthornesFarmer and BlackthornesFarmer.TrackerUI then BlackthornesFarmer.TrackerUI:TogglePanel() end
+    </Binding>
 </Bindings>

@@ -134,4 +134,25 @@ KillGoal:Stop()
 ns.HandleSlash("killgoal summary")
 suite.check("summary opens the window", KUI.summary:IsShown())
 
+-- "Goal Done Window:" off: the chat line, no window; Summary still opens it.
+suite.check("the window starts on", KillGoal.WindowOn() and ns.db.killGoalWindow == nil)
+for _, on in ipairs({ false, true }) do
+    KUI.summary:Hide()
+    KillGoal:Stop()
+    KillGoal:SetWindow(on)
+    ns.HandleSlash("killgoal 1")
+    local lines = #env.chat
+    Loot(BOAR, { MEAT })
+    suite.check("the goal finishes", KillGoal:Current().done == true)
+    suite.check("chat says so either way",
+        table.concat(env.chat, "\n", lines + 1):find("Goal done", 1, true) ~= nil)
+    suite.check("the window follows the switch", (KUI.summary:IsShown() and true or false) == on)
+    if not on then
+        suite.check("off is saved", ns.db.killGoalWindow == false)
+        ns.HandleSlash("killgoal summary")
+        suite.check("Summary still opens it", KUI.summary:IsShown())
+    end
+end
+suite.check("back on saves nothing", ns.db.killGoalWindow == nil)
+
 suite.done()

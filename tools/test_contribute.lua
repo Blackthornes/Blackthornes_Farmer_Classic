@@ -372,6 +372,46 @@ do
     Contribute.queue = {}
 end
 
+-- A sender with a lot to give: records still coming in after SYNC_TIMEOUT
+-- are waited on, as guild sharing does.
+do
+    Switch(tia)
+    local realHello, realTimer = ns.Share.Hello, _G.C_Timer
+    local waits = {}
+    ns.Share.Hello = function() end
+    _G.C_Timer = { After = function(wait, fn) waits[#waits + 1] = { at = clock + wait, fn = fn } end }
+    local function Run(seconds, each)
+        for _ = 1, seconds do
+            clock = clock + 1
+            local due = {}
+            for index = #waits, 1, -1 do
+                if waits[index].at <= clock then due[#due + 1] = table.remove(waits, index).fn end
+            end
+            for _, fn in ipairs(due) do fn() end
+            if each then each() end
+        end
+    end
+    local big = { name = "Big Smith", key = "player:00000005", online = true }
+    local small = { name = "Small Smith", key = "player:00000006", online = true, queued = true }
+    local said = #tia.said
+    Contribute.current, Contribute.queue = nil, { big, small }
+    Contribute:Next()
+    Check("the first in line is asked", Contribute.current == big)
+    Run(400, function() if clock % 5 == 0 then Contribute:Received(big, 1) end end)
+    Check("records still coming, the sender is not given up on", Contribute.current == big)
+    Check("no part total is said", #tia.said == said, tia.said[#tia.said])
+    Run(150)
+    Check("once they stop, the next one goes", Contribute.current == small,
+        Contribute.current and Contribute.current.name)
+    Check("and the whole total is said once", #tia.said == said + 1 and (big.taken or 0) == 0, #tia.said - said)
+    -- One that never answers is given up on after SYNC_TIMEOUT.
+    Contribute.queue = { { name = "Next Smith", key = "player:00000007", online = true } }
+    Run(Contribute.SYNC_TIMEOUT + 90)
+    Check("a silent sender is still given up on", Contribute.current ~= small)
+    ns.Share.Hello, _G.C_Timer = realHello, realTimer
+    Contribute.current, Contribute.queue, Contribute.lookAgain = nil, {}, nil
+end
+
 -- Settings and the command.
 ns.HandleSlash("share drops on")
 Check("/farm share drops on turns it on", ns.db.shareDrops == true)

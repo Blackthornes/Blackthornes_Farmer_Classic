@@ -427,6 +427,9 @@ local function Show(record, byID)
         local nodeOnly = ns.Gathering ~= nil and ns.Gathering.IsNodeOnly(name)
         if type(name) == "string" and name ~= "" and chance > 0 and chance <= 100 and not nodeOnly then
             local item = DB.items[name:lower()] or (tonumber(entry.id) and byID[tonumber(entry.id)])
+            -- Hide may have just taken out the item `byID` still names; a
+            -- row on that one would show nowhere, so it is made again.
+            if item and DB.items[item.name:lower()] ~= item then item = nil end
             if not item then
                 item = DB:RegisterItem({ name = name, id = tonumber(entry.id) })
                 if item then item.guildOnly = true end

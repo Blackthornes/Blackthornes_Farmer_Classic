@@ -40,6 +40,9 @@ local MIN_GATHERS = 20
 -- enough that a cast from a minute ago cannot claim a corpse's loot.
 local GATHER_SECONDS = 10
 
+-- How soon after a strike goes through its loot window opens.
+local STRUCK_SECONDS = 2
+
 -- How long a node's name under the mouse still names the cast, for a client
 -- that sends the cast without saying what it was on.
 local HOVER_SECONDS = 8
@@ -58,6 +61,8 @@ Gathering.sessionFrom = {}
 Gathering.recent = {}
 Gathering.clock = 0
 Gathering.sessionGathers = 0
+-- What each gathering cast was sent on, by its cast guid.
+Gathering.sentNames = {}
 
 --------------------------------------------------------------------------------
 -- Which casts are gathering
@@ -264,6 +269,11 @@ function Gathering:OnCastSent(unit, target, castGUID, spellID)
     -- A name names one cast.
     self.hovered = nil
 
+    -- More clicks while the first strike is under way: that one may still go
+    -- through, so the name each cast was on is kept until the gather ends.
+    local id = ns.Harvest.Readable(castGUID)
+    if id and node then self.sentNames[id] = node end
+
     self.cast = {
         kind = kind,
         node = node or UNNAMED[kind],
@@ -298,10 +308,13 @@ function Gathering:OnCastSucceeded(unit, castGUID, spellID)
 
     if cast and not cast.looted and (not cast.id or not id or cast.id == id) then
         cast.at = Now() or cast.at
+        self.struck = { kind = cast.kind, node = cast.node, at = cast.at }
         return
     end
 
-    self.cast = { kind = kind, node = UNNAMED[kind], id = id, at = Now() }
+    local node = id and self.sentNames[id] or UNNAMED[kind]
+    self.cast = { kind = kind, node = node, id = id, at = Now() }
+    self.struck = { kind = kind, node = node, at = self.cast.at }
 end
 
 --- A cast failed or was interrupted: a gather that never finished opens no
@@ -338,12 +351,62 @@ end
 -- a herb picked beside a looted corpse is never that corpse's drop.
 function Gathering:IsGathering()
     local cast = self.cast
-    if not cast then return false end
+    if cast then
+        local now = Now()
+        -- No clock to hold it to: it lasts until its loot window closes.
+        if not (cast.at and now) then return true end
+        if now - cast.at <= GATHER_SECONDS then return true end
+    end
+
+    return self:FromWindow()
+end
+
+--- The English skill each kind of node takes, turned round.
+local SKILL_KIND = { Mining = "ore", Herbalism = "herb" }
+
+--- What the interact key picks, when the open loot window is its own: its
+--- name, and "ore" or "herb" when it is a vein or herb. Nil when the window
+--- is something else's: a chest opened beside a vein is no vein.
+function Gathering.WindowNode()
+    local Containers, Sparkle = ns.Containers, ns.NodeSparkle
+    if not (Containers and Sparkle) then return nil end
+
+    local name, guid = Containers:ObjectName()
+    if not (name and guid) then return nil end
+    for _, source in ipairs(ns.Harvest:LootSources()) do
+        if source == guid then return name, SKILL_KIND[Sparkle:NodeSkill(name, guid) or ""] end
+    end
+end
+
+--- Is the window being read a node's whose cast was lost?
+--
+-- A vein takes several strikes. A second click whose cast failed, or another
+-- spell sent before the loot came, forgot the strike that went through, and
+-- the vein was counted as something opened, with no spot on the map (the
+-- owner's report, 2026-12-21). The window's own object says what it is, or
+-- else the strike that just went through (`struck`).
+-- Asked once a window, and only while one is being read.
+function Gathering:FromWindow()
+    local reading = ns.Harvest.lootReading
+    if not reading or reading.nodeAsked then return false end
+    reading.nodeAsked = true
+
+    if not (ns.Containers and ns.Containers:IsObject()) then return false end
+    if ns.Fishing and ns.Fishing:IsCatch() then return false end
 
     local now = Now()
-    if cast.at and now then return now - cast.at <= GATHER_SECONDS end
+    local name, kind = Gathering.WindowNode()
+    if not kind and not (name and ns.NodeSparkle.IsChest(name)) then
+        -- The client does not say which object it is, or Farmer does not
+        -- know its name: the strike that just went through says.
+        local struck = self.struck
+        if struck and struck.at and now and now - struck.at <= STRUCK_SECONDS then
+            name, kind = name or struck.node, struck.kind
+        end
+    end
+    if not kind then return false end
 
-    -- No clock to hold it to: it lasts until its loot window closes.
+    self.cast = { kind = kind, node = name, at = now }
     return true
 end
 
@@ -413,6 +476,8 @@ function Gathering:Record(zone, location, node, kind, items, quantities, coords)
         if type(item) ~= "table" then
             item = { gathers = 0, count = 0 }
             entry.items[name] = item
+            -- What a node gives has a new item (UI/NodeSparkle.lua).
+            Gathering.newItems = (Gathering.newItems or 0) + 1
         end
 
         local quantity = quantities and quantities[name] or 1
@@ -886,6 +951,12 @@ function Gathering:OnLoot()
     -- The same pause as the harvester: recording off means nothing recorded.
     if ns.db.harvestPaused then return end
 
+    -- A strike whose name was lost takes the name of the window's object.
+    if cast.node == UNNAMED[cast.kind] then
+        local name, kind = Gathering.WindowNode()
+        if name and kind == cast.kind then cast.node = name end
+    end
+
     local zone, location = ns.Harvest:Where()
     local items, quantities = ns.Tracker:LootedItems(true)
     local mapID, x, y = ns.Harvest:PlayerMapPosition()
@@ -900,7 +971,9 @@ end
 
 --- The window closed: the gather or the skin it belonged to is over.
 function Gathering:OnLootClosed()
-    if self.cast and self.cast.looted then self.cast = nil end
+    if self.cast and self.cast.looted then
+        self.cast, self.struck, self.sentNames = nil, nil, {}
+    end
     if self.skinning and self.skinning.looted then self.skinning = nil end
 end
 

@@ -44,8 +44,9 @@ SavedFarms.PAGES = { Herbalism = "herbs", Mining = "ore", Leatherworking = "skin
 -- Bumped whenever a farm, a run or today's list changes, so the tab redraws.
 SavedFarms.version = 0
 
--- The run under way, in memory only: { id, guid, started, clock, have,
--- kills, copper, banked, timer }. A /reload or logging out ends it.
+-- The run under way: { id, guid, started, timed, got, last, kills, copper,
+-- banked, timer }. Logging out ends it; a /reload carries it on
+-- (`farmRunning`, see PLAYER_LOGOUT).
 SavedFarms.run = nil
 
 local function Now()
@@ -444,7 +445,10 @@ function SavedFarms.When(at, now)
     if days == 0 then return L["Today"] end
     if days == 1 then return L["Yesterday"] end
     if days < 7 then return L.Format("%d days ago", days) end
-    return L["Last week"]
+    if days < 14 then return L["Last week"] end
+    if days < 61 then return L.Format("%d weeks ago", math.floor(days / 7)) end
+    if days <= 365 then return L.Format("%d months ago", math.floor(days / 30.4)) end
+    return L["Over a year ago"]
 end
 
 --- "26 min", "1 hr 5 min".
@@ -517,7 +521,8 @@ function SavedFarms:Start(id)
     if T and T.On() and T.state == "ready" then timer = T:Start() and true or false end
 
     self.run = {
-        id = farm.id, guid = guid, started = Now(), have = have,
+        id = farm.id, guid = guid, started = Now(), got = 0, last = have,
+        bank = ns.Goals and ns.Goals:CountsBank(),
         kills = KillsNow(), copper = SessionCopper(), timer = timer,
     }
     Say(L.Format("Started your %s farm.", Util.ColorItemOr("accent", farm.item or farm.name, nil, farm.name)))
@@ -572,25 +577,56 @@ function SavedFarms:Running()
     return self:Find(run.id)
 end
 
+--- Counts what the run's item gained in the bags since the last look. What
+--- goes out (mailed, sold, banked) takes nothing off it, and what comes out
+--- of the mail or the bank adds nothing. `ending` counts even while the bags
+--- still fill in; a count that is not whole yet never lowers `last`, or the
+--- full bags after it would read as loot.
+function SavedFarms:CountBags(ending)
+    local active = self.run
+    local farm = active and self:Find(active.id)
+    if not (farm and farm.item and farm.how ~= "kills" and ns.Goals) then return end
+    local have = ns.Goals:Have(farm.item)
+    if not have then return end
+    -- Count the Bank ticked or unticked mid-run changes the count, not the
+    -- loot.
+    local away, quiet = ns.Goals:Holding()
+    local bank = ns.Goals:CountsBank()
+    if bank ~= active.bank then
+        if not quiet then active.bank, active.last = bank, have end
+        return
+    end
+    if quiet and have < (active.last or 0) then return end
+    if quiet and not away and not ending then return end
+    if not away and have > (active.last or 0) then
+        active.got = (active.got or 0) + have - (active.last or 0)
+    end
+    active.last = have
+end
+
+--- Seconds the run has gone on, a /reload's own time left out.
+local function RunSeconds(active)
+    local T = ns.SessionTimer
+    if active.timer and T and T.state ~= "ready" then return T:Seconds() end
+    return (active.timed or 0) + math.max(0, Now() - (active.started or Now()))
+end
+
 --- End the run under way and keep it. `reached` marks it done for today.
 --- Returns the run kept, or nil.
 function SavedFarms:End(why, reached)
     local active = self.run
     if not active then return nil end
+    self:CountBags(true)
     self.run = nil
     local farm = self:Find(active.id)
-
-    local seconds = math.max(0, Now() - (active.started or Now()))
-    local T = ns.SessionTimer
-    if active.timer and T and T.state ~= "ready" then seconds = T:Seconds() end
+    local seconds = RunSeconds(active)
 
     local got, kills = 0, nil
     if farm and farm.how == "kills" then
         got = math.max(0, KillsNow() - (active.kills or 0))
         kills = true
     elseif farm and farm.item then
-        local have = ns.Goals and ns.Goals:Have(farm.item) or nil
-        got = have and math.max(0, have - (active.have or 0)) or 0
+        got = active.got or 0
     end
 
     local unit = farm and not kills and UnitPrice(farm.item)
@@ -683,12 +719,112 @@ function SavedFarms:OnEnable()
         end
         T.savedFarmsWrapped = true
     end
+    local function Bags() if SavedFarms.run then SavedFarms:CountBags() end end
+    if not ns.RegisterEvent(self, "BAG_UPDATE_DELAYED", Bags) then
+        ns.RegisterEvent(self, "BAG_UPDATE", Bags)
+    end
+    ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function(_, _, _, reloading)
+        if reloading == true then SavedFarms.reloaded = true end
+        pcall(SavedFarms.CarryOn, SavedFarms)
+    end)
     ns.RegisterEvent(self, "PLAYER_LOGOUT", self.PLAYER_LOGOUT)
 end
 
---- Logging out (or a /reload) ends the run under way.
+--------------------------------------------------------------------------------
+-- A /reload in the middle of a run
+--
+-- The client says it is logging out both for a real logout and for a
+-- /reload, and only after the next login which of the two it was. So the run
+-- ends and is kept as for a logout, and what it takes to go on is saved
+-- beside it (`farmRunning[guid]`, never rename it). Back from a /reload the
+-- kept run comes off the list again and the run goes on; after a real login
+-- it stays ended.
+--------------------------------------------------------------------------------
+
+SavedFarms.RELOAD_WITHIN = 600 -- seconds a /reload may take
+
+--- This character's run left waiting, taken out of the save.
+local function TakeWaiting(guid)
+    local store = ns.db.farmRunning
+    if type(store) ~= "table" then return nil end
+    local waiting = store[guid]
+    store[guid] = nil
+    if next(store) == nil then ns.db.farmRunning = nil end
+    return type(waiting) == "table" and waiting or nil
+end
+
 function SavedFarms:PLAYER_LOGOUT()
-    if SavedFarms.run then pcall(SavedFarms.End, SavedFarms, "logout") end
+    local guid = SavedFarms.Me()
+    if guid then TakeWaiting(guid) end
+    if not SavedFarms.run then return end
+    pcall(SavedFarms.EndForLogout, SavedFarms, guid)
+end
+
+function SavedFarms:EndForLogout(guid)
+    local active = self.run
+    if not guid or active.guid ~= guid then self:End("logout") return end
+
+    self:CountBags(true)
+    local T = ns.SessionTimer
+    local waiting = {
+        id = active.id, at = Now(), timed = RunSeconds(active), got = active.got, last = active.last,
+        bank = active.bank,
+        kills = active.kills,
+        banked = (active.banked or 0) + math.max(0, SessionCopper() - (active.copper or 0)),
+        timer = active.timer and T and T.Carry and T:Carry() or nil,
+    }
+    local runs = self:Runs()
+    local oldest = #runs >= SavedFarms.KEEP_RUNS and runs[#runs] or nil
+    local kept = self:End("logout")
+    if kept then waiting.kept, waiting.oldest = kept.at, oldest end
+    if type(ns.db.farmRunning) ~= "table" then ns.db.farmRunning = {} end
+    ns.db.farmRunning[guid] = waiting
+end
+
+--- After a login: go on with the run a /reload cut through. Looks once, or
+--- again on the next loading screen while the GUID can't be read.
+function SavedFarms:CarryOn()
+    if self.carried then return false end
+    local guid = self.Me()
+    if not guid then return false end
+    self.carried = true
+
+    local waiting = TakeWaiting(guid)
+    if not (waiting and self.reloaded and self.On()) or self.run then return false end
+    local age = Now() - (tonumber(waiting.at) or 0)
+    if age < 0 or age > SavedFarms.RELOAD_WITHIN then return false end
+    local farm = self:Find(waiting.id)
+    if not farm then return false end
+
+    -- The run kept at the logout is this one: off the list, and the one it
+    -- pushed off the end back on.
+    local runs = self:Runs()
+    if waiting.kept and type(runs[1]) == "table" and runs[1].id == farm.id and runs[1].at == waiting.kept then
+        table.remove(runs, 1)
+        if type(waiting.oldest) == "table" then runs[#runs + 1] = waiting.oldest end
+    end
+
+    -- The panel and its timer first, when the player keeps them.
+    if ns.Session and ns.Session.Restore then pcall(ns.Session.Restore, ns.Session) end
+    local T = ns.SessionTimer
+    local timer = false
+    if type(waiting.timer) == "table" and T and T.On() then
+        timer = T.state ~= "ready" or T:Restore(waiting.timer)
+    end
+
+    self.run = {
+        id = farm.id, guid = guid, started = Now(), timed = tonumber(waiting.timed) or 0,
+        got = tonumber(waiting.got) or 0, last = tonumber(waiting.last) or 0,
+        bank = waiting.bank,
+        kills = tonumber(waiting.kills) or 0, banked = tonumber(waiting.banked) or 0,
+        copper = SessionCopper(), timer = timer,
+    }
+    if farm.how == "spot" and ns.Arrow then
+        local goal = ns.Goals and ns.Goals:Find(farm.item)
+        pcall(ns.Arrow.Repick, ns.Arrow, goal and goal.item, farm.mob, farm.zone)
+    end
+    Changed()
+    return true
 end
 
 --------------------------------------------------------------------------------

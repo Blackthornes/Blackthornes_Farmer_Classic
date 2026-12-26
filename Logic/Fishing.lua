@@ -392,7 +392,10 @@ end
 -- casts reach it, and only the seconds and how many casts they covered are
 -- kept: what the casts gave is already in the spot's record.
 --
--- Kept account wide in `fishing.pace[spot key]`, never renamed.
+-- Kept account wide in `fishing.pace[spot key]`, never renamed: `seconds`
+-- and every cast in `casts`; `timed` is the casts that had a gap to time and
+-- `timedSeconds` their seconds, so a cast that timed nothing (the first
+-- after a school or a walk) never makes the rest look quicker.
 --------------------------------------------------------------------------------
 
 function Fishing:PaceStore()
@@ -419,7 +422,11 @@ function Fishing:NotePace(key, now)
     local last = self.lastCast
     if now and last and last.key == key then
         local gap = now - last.at
-        if gap > 0 and gap < Fishing.BREAK then entry.seconds = entry.seconds + gap end
+        if gap > 0 and gap < Fishing.BREAK then
+            entry.seconds = entry.seconds + gap
+            entry.timed = (tonumber(entry.timed) or 0) + 1
+            entry.timedSeconds = (tonumber(entry.timedSeconds) or 0) + gap
+        end
     end
     if now then self.lastCast = { key = key, at = now } end
 
@@ -433,6 +440,9 @@ function Fishing:SecondsPerCast(key)
     local entry = type(ns.db.fishing) == "table" and type(ns.db.fishing.pace) == "table"
         and ns.db.fishing.pace[key]
     if type(entry) ~= "table" then return nil end
+    local timed, timedSeconds = tonumber(entry.timed) or 0, tonumber(entry.timedSeconds) or 0
+    if timed > 0 and timedSeconds >= Fishing.MIN_SECONDS then return timedSeconds / timed end
+    -- A pace from before the timed casts were counted apart.
     local seconds = tonumber(entry.seconds) or 0
     local casts = tonumber(entry.casts) or 0
     if seconds < Fishing.MIN_SECONDS or casts <= 0 then return nil end

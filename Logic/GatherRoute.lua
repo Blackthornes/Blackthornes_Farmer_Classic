@@ -690,7 +690,7 @@ function GatherRoute:Plan()
     local walked, previous = 0, fromX and { x = fromX, y = fromY } or nil
     for n, spot in ipairs(order) do
         local stop = { spot = spot, n = n, tier = tiers and tiers[spot] or nil }
-        stop.done = run and run.map == routeMap and run.visited[spot] or false
+        stop.done = run and run.visited[spot] or false
         if stop.done and run.picked[spot] then stop.picked = true end
         local back, at = GatherRoute.IsBack(spot, now)
         local resting = GatherRoute.Resting(spot, now)

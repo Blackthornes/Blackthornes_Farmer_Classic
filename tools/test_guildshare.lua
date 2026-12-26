@@ -655,6 +655,32 @@ do
     ns.Print, _G.C_Timer.After = print, after
 end
 
+-- An item only the guild has seen stays listed when its record grows: its
+-- old rows are taken out, the item with them, and put back in one go.
+do
+    local DB, after = ns.DB, _G.C_Timer.After
+    _G.C_Timer.After = function(_, fn) fn() end
+    ns.db.shareGuild = true
+    ns.db.guildDrops = ns.db.guildDrops or {}
+    GuildShare.publishing = nil
+    local function Seen(corpses, count)
+        ns.db.guildDrops["Ghost Ogre|Westfall|"] = { mob = "Ghost Ogre", zone = "Westfall", corpses = corpses,
+            items = { ["Ghost Ogre Ear"] = { name = "Ghost Ogre Ear", id = 987654, corpses = count, count = count } } }
+        DB:ByID() DB:ByName()
+        GuildShare:Publish()
+    end
+    local function Holds(chance)
+        local item, rows = DB.items["ghost ogre ear"], DB:ByName()["Ghost Ogre"] or {}
+        return item ~= nil and #rows == 1 and rows[1].chance == chance
+            and DB:ByID()[987654] == item
+    end
+    Seen(40, 10)
+    Check("a guild-only item is listed", Holds(25))
+    Seen(80, 10)
+    Check("and stays listed when its record grows", Holds(12.5))
+    _G.C_Timer.After = after
+end
+
 -- A save from before this existed loads with it off.
 do
     local old = { windowScale = 120, shareIn = { ["bob smith"] = { name = "Bob Smith", credit = {}, hashes = {} } } }

@@ -1101,6 +1101,15 @@ function StatsUI.DayLevel(copper, most)
     return 1
 end
 
+--- How long ago a day of the save ("2026-11-14") was: "5 weeks ago".
+function StatsUI.DayAgo(key)
+    local year, month, day = tostring(key or ""):match("^(%d+)%-(%d+)%-(%d+)$")
+    local ok, at = pcall(time, { year = tonumber(year), month = tonumber(month),
+        day = tonumber(day), hour = 12 })
+    if not (ok and type(at) == "number") then return key or "" end
+    return ns.SavedFarms.When(at)
+end
+
 function StatsUI:DrawDays(card, arrive)
     local days = ns.Stats:Days(WEEKS * 7)
     local most, best = 0, nil
@@ -1132,7 +1141,8 @@ function StatsUI:DrawDays(card, arrive)
         card.streak:SetTextColor(Theme.Unpack("muted"))
     end
     card.longest:SetText(L.Format("Your longest: %d", longest))
-    card.bestDay:SetText(best and L.Format("Best day: %s on %s", ns.Value.Coins(best.copper), best.key or "") or "")
+    card.bestDay:SetText(best and L.Format("Best day: %s, %s", ns.Value.Coins(best.copper),
+        StatsUI.DayAgo(best.key)) or "")
 
     if arrive then
         -- Week by week, oldest first.

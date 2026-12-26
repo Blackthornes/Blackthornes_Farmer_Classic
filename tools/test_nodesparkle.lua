@@ -114,6 +114,14 @@ ns.db.gathering.nodes = ns.db.gathering.nodes or {}
 ns.db.gathering.nodes["Zephras Isle|Thendal|Shiny Windstone"] = { node = "Shiny Windstone", kind = "quest",
     gathers = 1, items = { ["Windstone Cluster"] = { gathers = 1, count = 1 } } }
 suite.check("an object that gave the objective's item before sparkles", Face("Shiny Windstone", VEIN) == "shown")
+-- A thing Farmer already knew gives an objective's item for the first time.
+do
+    ns.db.gathering.nodes["Zephras Isle|Thendal|Dusty Crate"] = { node = "Dusty Crate", kind = "quest", gathers = 0, items = {} }
+    suite.check("an object that gave nothing wanted yet does not", Face("Dusty Crate", VEIN) == "notnode")
+    ns.Gathering:Record("Zephras Isle", "Thendal", "Dusty Crate", "quest", { "Windstone Cluster" }, { ["Windstone Cluster"] = 1 })
+    suite.check("its first quest item makes it sparkle at once", Face("Dusty Crate", VEIN) == "shown", Face("Dusty Crate", VEIN))
+    ns.db.gathering.nodes["Zephras Isle|Thendal|Dusty Crate"] = nil
+end
 _G.C_QuestLog.GetQuestObjectives = function() return { { text = "15/15 Windstone Cluster", finished = true } } end
 NodeSparkle:QuestLogChanged()
 suite.check("not once that objective is done either", Face("Shiny Windstone", VEIN) == "notnode")
@@ -635,6 +643,27 @@ NodeSparkle:FishingStarted(7620)
 NodeSparkle.fishing = nil   -- the game closed mid-cast
 NodeSparkle:LowerReach()
 suite.check("a reach left raised is put back at the next login", cvars.SoftTargetInteractRange == "15")
+
+-- A /reload or logout while the line is out: the player's own reach, 10,
+-- is what logout puts back and what turning sparkles off brings back.
+do
+    NodeSparkle:SetEnabled(false)
+    cvars.SoftTargetInteractRange = "10"
+    ns.db.nodeSparkleCVars, ns.db.nodeSparkleFishingRange = nil, nil
+    NodeSparkle:SetEnabled(true)
+    NodeSparkle:FishingStarted(7620)
+    suite.check("the line is out", cvars.SoftTargetInteractRange == tostring(NodeSparkle.FISHING_RANGE))
+    NodeSparkle:RestoreForLogout()
+    suite.check("logout puts the player's reach back", cvars.SoftTargetInteractRange == "10", cvars.SoftTargetInteractRange)
+    NodeSparkle.fishing = nil
+    -- The next login, PLAYER_ENTERING_WORLD first.
+    NodeSparkle:LowerReach()
+    NodeSparkle:ApplySettings()
+    suite.check("the sparkle's reach is on again", cvars.SoftTargetInteractRange == "15", cvars.SoftTargetInteractRange)
+    NodeSparkle:SetEnabled(false)
+    suite.check("and turned off, the player has 10 again", cvars.SoftTargetInteractRange == "10", cvars.SoftTargetInteractRange)
+    NodeSparkle:SetEnabled(true)
+end
 
 -- Colours (the owner, 2026-10-24): herbs and ore by your skill, quest
 -- things blue, chests, schools and the bobber white, gold when off.

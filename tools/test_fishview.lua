@@ -116,6 +116,28 @@ ns.db.fishing.pace[POOL] = { seconds = Fishing.MIN_SECONDS - 1, casts = 10 }
 check("a second under the threshold is not timed yet",
     Fishing:SecondsPerCast(POOL) == nil)
 
+-- Two casts in open water for each one in a school: only half the open
+-- water casts follow another one there, and a cast still takes 20 seconds.
+do
+    local kept, last = ns.db.fishing.pace, Fishing.lastCast
+    ns.db.fishing.pace, Fishing.lastCast = {}, nil
+    for index = 1, 300 do Cast(index % 3 == 0 and POOL or LAKE, 5000 + index * 20) end
+    check("a cast that timed nothing doesn't shorten the rest",
+        Fishing:SecondsPerCast(LAKE) == 20, Fishing:SecondsPerCast(LAKE))
+    -- A pace saved before the timed casts were counted apart is read as it
+    -- was until enough of them are in.
+    ns.db.fishing.pace, Fishing.lastCast = { [LAKE] = { seconds = 1200, casts = 120 } }, nil
+    Cast(LAKE, 20000)
+    Cast(LAKE, 20020)
+    check("an older pace still answers", math.abs(Fishing:SecondsPerCast(LAKE) - 10) < 0.1,
+        Fishing:SecondsPerCast(LAKE))
+    for index = 2, 31 do Cast(LAKE, 20000 + index * 20) end
+    check("and the timed casts take over", Fishing:SecondsPerCast(LAKE) == 20, Fishing:SecondsPerCast(LAKE))
+    check("nothing saved is lost", ns.db.fishing.pace[LAKE].casts == 152
+        and ns.db.fishing.pace[LAKE].seconds == 1200 + 31 * 20, ns.db.fishing.pace[LAKE].seconds)
+    ns.db.fishing.pace, Fishing.lastCast = kept, last
+end
+
 --------------------------------------------------------------------------------
 -- A spot, as the view reads it
 --------------------------------------------------------------------------------

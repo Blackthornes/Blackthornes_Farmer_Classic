@@ -203,6 +203,8 @@ function Goals:SetCountsBank(on)
     -- on the read after.
     self:Update(true)
     self:Update()
+    -- A saved farm's run counts on from the new number.
+    if ns.SavedFarms then ns.SavedFarms:CountBags() end
 end
 
 --------------------------------------------------------------------------------
@@ -639,6 +641,19 @@ end
 -- Events
 --------------------------------------------------------------------------------
 
+--- Whether a rise in the bags now is loot: `away` while the bank, the mail,
+--- a vendor, the auction house or a trade is open or just closed, `quiet`
+--- while the bags still fill in. For a saved farm's run
+--- (Logic/SavedFarms.lua), which can loot with the crafting window open.
+function Goals:Holding()
+    local now = Now()
+    local away = now < (self.movedUntil or 0)
+    for kind in pairs(self.away) do
+        if kind ~= "craft" then away = true end
+    end
+    return away, now < (self.quietUntil or 0)
+end
+
 --- After login, a /reload or a loading screen: quiet while the bags fill in,
 --- then one read that can finish a goal they took to its number.
 function Goals:Settle()
@@ -646,6 +661,7 @@ function Goals:Settle()
     if C_Timer and type(C_Timer.After) == "function" then
         pcall(C_Timer.After, SETTLE + 1, function()
             Goals:Update()
+            if ns.SavedFarms then ns.SavedFarms:CountBags() end
             -- Shown again here too: at login the client can keep the
             -- character's name to itself for a moment, and with no owner
             -- the panel hid with nothing to show. A count change is not
@@ -686,6 +702,7 @@ end
 function Goals:WindowClosed(kind)
     self.away[kind] = nil
     self.awayUntil = Now() + AWAY_GRACE
+    if kind ~= "craft" then self.movedUntil = self.awayUntil end
     -- Whatever moved while it was open is already counted; read the
     -- bags once more so the next loot is measured from here.
     self:Update(true)

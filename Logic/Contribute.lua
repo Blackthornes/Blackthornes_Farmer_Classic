@@ -65,6 +65,7 @@ Contribute.HELLO_SECONDS = 300    -- a hello every five minutes (the owner, 2026
 Contribute.FIRST_HELLO = 30       -- and this long after login
 Contribute.SYNC_GAP = 300         -- one sender synced at most this often
 Contribute.SYNC_TIMEOUT = 180     -- a sync left this long is given up
+Contribute.STILL_COMING = 60      -- unless records came in this recently
 Contribute.CONFIRM_AFTER = 30     -- quiet this long after records: compare again
 Contribute.MAX_SENDERS = 200
 
@@ -351,7 +352,21 @@ function Contribute:Next()
     if not self:Receiving() then return end
     local current = self.current
     if current then
-        if current.online and time() - (current.syncStart or 0) < self.SYNC_TIMEOUT then return end
+        -- As GuildShare:Next: a big harvest takes longer than the timeout to
+        -- send, so while its records keep coming it is waited on.
+        local now = time()
+        local busy = now - (current.syncStart or 0) < self.SYNC_TIMEOUT
+            or now - (current.lastRecordAt or 0) < self.STILL_COMING
+        if current.online and busy then
+            if not self.lookAgain then
+                self.lookAgain = true
+                C_Timer.After(self.STILL_COMING, function()
+                    Contribute.lookAgain = nil
+                    Contribute:Next()
+                end)
+            end
+            return
+        end
         self:Finish(current)
     end
 

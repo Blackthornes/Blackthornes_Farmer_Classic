@@ -388,16 +388,29 @@ function Containers:OnCastSucceeded(unit, _, spellID)
     if Containers.IsBreakSpell(spellID) then self.breaking = { at = Now() } end
 end
 
---- The name of the object this window is from, or nil.
+-- Can this window be from the object `guid`? Not when it names other
+-- objects as its sources: a chest clicked beside the vein the interact key
+-- picks is the chest's window. True when it names no object at all.
+local function MayBeFrom(guid)
+    local named = false
+    for _, source in ipairs(ns.Harvest:LootSources()) do
+        if source == guid then return true end
+        named = named or source:match("^GameObject%-") ~= nil
+    end
+    return not named
+end
+
+--- The name of the object this window is from, or nil, and its guid when
+--- the client gave it.
 function Containers:ObjectName()
     -- The object in front of you, when the client calls it one.
     if type(UnitGUID) == "function" and type(UnitName) == "function" then
         local ok, guid = pcall(UnitGUID, "softinteract")
         guid = ok and ns.Harvest.Readable(guid) or nil
-        if guid and guid:match("^GameObject%-") then
+        if guid and guid:match("^GameObject%-") and MayBeFrom(guid) then
             local gotName, name = pcall(UnitName, "softinteract")
             name = gotName and ns.Harvest.Readable(name) or nil
-            if name then return name end
+            if name then return name, guid end
         end
     end
 

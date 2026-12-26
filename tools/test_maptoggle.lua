@@ -79,4 +79,29 @@ MapToggle:SetButton(false)
 check("SetButton saves it", ns.db.mapButton == false)
 MapToggle:SetButton(true)
 
+-- Marks turned on or off anywhere else: the gem follows.
+do
+    local function Gold() return gem.face:GetAlpha() == 1 end
+    local function AllOff()
+        ns.GrindPins:SetOn(false)
+        ns.MapMarkers:SetWorld(false)
+        ns.Heat:SetWorld(false)
+    end
+    AllOff()
+    check("every mark turned off in Settings greys the gem", not MapToggle.AnyOn() and not Gold(), gem.face:GetAlpha())
+    for name, turnOn in pairs({
+        camps = function() ns.GrindPins:SetOn(true) end,
+        nodes = function() ns.MapMarkers:SetWorld(true) end,
+        heat = function() ns.Heat:SetWorld(true) end,
+    }) do
+        AllOff()
+        turnOn()
+        check("the gem lights for " .. name, Gold(), gem.face:GetAlpha())
+    end
+    AllOff()
+    ns.db.grindPins = true
+    gem:GetScript("OnShow")(gem)
+    check("the map opening looks again", Gold(), gem.face:GetAlpha())
+end
+
 suite.done()

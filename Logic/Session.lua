@@ -287,9 +287,13 @@ end
 --- corpses already opened are still known, so one opened again is no new
 --- kill.
 function Session:Clear()
-    -- A saved farm's run sets aside what it gathered before the counts go.
+    -- A saved farm's run and the session timer set aside what they gathered
+    -- before the counts go.
     if ns.SavedFarms and ns.SavedFarms.PanelClearing then
         pcall(ns.SavedFarms.PanelClearing, ns.SavedFarms)
+    end
+    if ns.SessionTimer and ns.SessionTimer.PanelClearing then
+        pcall(ns.SessionTimer.PanelClearing, ns.SessionTimer)
     end
 
     for _, name in ipairs(ORDER) do

@@ -2,8 +2,8 @@
 -- The Rankings tab of the main window: mobs by what a kill is worth.
 --
 -- Two boards, never one. Measured values come from your own kills, coin and
--- all; estimates come from the database's rates, one of each drop and no coin,
--- so they run low. Ranked together an estimate would sit under a mob worth
+-- all; estimates come from the database's rates, one of each drop, plus the
+-- coin your kills gave for mobs of that level. Ranked together an estimate would sit under a mob worth
 -- less, so each has its own heading, its own ranks and its own colour, and the
 -- estimate's number carries a "~" so it cannot pass for a measured one.
 --
@@ -42,7 +42,7 @@ local FILTERS = {
 
 local HEADINGS = {
     measured = { L["YOUR KILLS"], L["measured, coin included"] },
-    estimate = { L["ESTIMATES"], L["from the usual drop rates without coin, so they run low"] },
+    estimate = { L["ESTIMATES"], L["from the usual drop rates plus your coin at that level"] },
     pending = { L["NOT RANKED YET"], L["keep killing"] },
     worlddrops = { L["WORLD DROPS"], L["green gear and better, by mob level"] },
 }
