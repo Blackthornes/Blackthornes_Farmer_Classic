@@ -23,6 +23,15 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 0.16.0
+
+- A key opens and closes Kills & Loot.
+- Every window that opens by itself can be turned off.
+- Search shows the places nearest your level first.
+
+Fixes and changes:
+- Various bug fixes.
+
 ## 0.15.1
 
 Fixes and changes:

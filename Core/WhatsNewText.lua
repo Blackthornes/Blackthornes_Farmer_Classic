@@ -5,6 +5,11 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "0.16.0", lines = {
+        "A key opens and closes Kills & Loot.",
+        "Every window that opens by itself can be turned off.",
+        "Search shows the places nearest your level first.",
+    } },
     { version = "0.15.0", lines = {
         "Rankings has a search box for mobs, zones, levels and drops.",
         "Lockboxes have their own page on the Grind tab, with chests on the map.",
@@ -21,13 +26,5 @@ ns.WHATS_NEW = {
         "Kills & Loot can grow upward.",
         "The way there walks around zones too high for you.",
         "The way there leads a ghost back to its body.",
-    } },
-    { version = "0.13.0", lines = {
-        "Gather Route plans a short loop through your herb and ore spots.",
-        "A session timer sits under Kills & Loot.",
-        "Saved Farms keeps your favorite farms and how each run went.",
-        "The Zone Board lists the mobs in the zone you stand in.",
-        "Rankings can leave out drops by rarity.",
-        "Map markers come in three sizes.",
     } },
 }

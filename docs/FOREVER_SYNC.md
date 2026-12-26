@@ -231,6 +231,20 @@ Copied over since, one at a time:
   `c62c17c`) and the heat map's new look (`fa7f544` and after), which wait
   for a mockup. Forever Tradeskills' Farmed split (`4e18246`) needs nothing
   new from Farmer: it still asks only `Looted:Has(item)`.
+  The 2026-12-26 catch-up (the week's idea check), up to Forever
+  `75dc34b`: `c2108eb`, `22a4396`, `d43ec54` a mob keeps its kills on one
+  line near a zone line; `fc7922e` a mob that also lives outside stays on
+  Rankings with Outside Dungeons Only; `6417e87` Search puts the nearest
+  level first; `4d9285d` off switches for the windows that open by
+  themselves; `67cfe3e` a Kills & Loot key; `77c7dd9`, `d383082`,
+  `5843cca`, `553ea9c`, `f6850b0`, `5429504`, `b5b8260`, `3deb086`,
+  `75dc34b`, `e0569b8` vein, saved farm and guild drop fixes; `afb603b`
+  the route, arrow, map marks and sparkles in step (its Rares and Polestar
+  parts left out); Butler's `28e42ba` a stopped animation stays stopped;
+  from `df8982a` only the What's New font fix (WhatsNew FILE_VERSION 8).
+  Not taken: `7f1f8d9` and `f6a0146` (coin by level, which leans on Grind
+  to 60), `bf65ceb`, `a2eff9c`, `2c7d093` (Saved Spots), and the rest of
+  `df8982a` (shelves and one Settings window, Forever only).
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
