@@ -685,6 +685,24 @@ function Search:Here()
     return level, zone
 end
 
+--- Is the spot in `zone`, as the client names it? The data's names are in
+--- English (Spots.English knows the client's name once the map has told it).
+function Search.InZone(source, zone)
+    local Spots = ns.Spots
+    return source.zone == zone
+        or (Spots and Spots.English and Spots.English(source.zone) == Spots.English(zone)) or false
+end
+
+--- How many levels the spot's band is from `level`, 0 inside it. The spot
+--- has a level.
+function Search.LevelGap(source, level)
+    local low = tonumber(source.minLevel)
+    local high = tonumber(source.maxLevel) or low
+    if level < low then return low - level end
+    if level > high then return level - high end
+    return 0
+end
+
 --- How far a spot is from you, for "closest": 0 up in your own zone, 1000 up
 --- anywhere else, and within either, how many levels its band is from yours
 --- (0 inside it). Nil when nothing is known: no zone or level of yours, and

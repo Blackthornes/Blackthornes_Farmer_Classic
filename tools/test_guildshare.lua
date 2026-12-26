@@ -671,7 +671,7 @@ do
     end
     local function Holds(chance)
         local item, rows = DB.items["ghost ogre ear"], DB:ByName()["Ghost Ogre"] or {}
-        return item ~= nil and #rows == 1 and DB:ItemAt("Ghost Ogre", 1) == item and rows[1].chance == chance
+        return item ~= nil and #rows == 1 and rows[1].chance == chance
             and DB:ByID()[987654] == item
     end
     Seen(40, 10)

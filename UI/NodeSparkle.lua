@@ -827,6 +827,26 @@ function NodeSparkle:NodeNeeds(name)
     return entry.skill, entry.need
 end
 
+--- The English skill a node named `name` needs: the data's, else what the
+--- player gathered there. Nil when none says.
+NodeSparkle.KIND_OF_NODE = { herb = "Herbalism", ore = "Mining" }
+function NodeSparkle:NodeSkill(name)
+    local skill = self:NodeNeeds(name)
+    if skill then return skill end
+    if type(name) ~= "string" or name == "" then return nil end
+    local key = name:lower()
+    local gathering = ns.db and ns.db.gathering
+    if type(gathering) == "table" and type(gathering.nodes) == "table" then
+        for _, entry in pairs(gathering.nodes) do
+            if type(entry) == "table" and type(entry.node) == "string" and entry.node:lower() == key then
+                local found = self.KIND_OF_NODE[entry.kind]
+                if found then return found end
+            end
+        end
+    end
+    return nil
+end
+
 -- Chests by the endings their names share (and the German word).
 NodeSparkle.CHEST_PATTERNS = { "Chest$", "Footlocker$", "Strongbox$", "Lockbox$", "Truhe$" }
 

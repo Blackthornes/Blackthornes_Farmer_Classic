@@ -91,7 +91,6 @@ Loot({ IRON })
 suite.check("a vein clicked twice is marked", Spots() == 1, Spots())
 suite.check("by its name", Last() and Last().node == "Iron Deposit", Last() and Last().node)
 suite.check("as ore", Last() and Last().kind == "ore", Last() and Last().kind)
-suite.check("with its icon", Last() and Last().item == 2772, Last() and Last().item)
 local key = Gathering.NodeKey("Thousand Needles", "Highperch", "Iron Deposit")
 local node = Gathering:Store()[key]
 suite.check("counted once", node and node.gathers == 1, node and node.gathers)

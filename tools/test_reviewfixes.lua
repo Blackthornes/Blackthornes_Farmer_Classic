@@ -30,6 +30,7 @@ local function Login(saved, opts)
     _G.BlackthornesFarmerDB = saved or {}
     ns.LoadSavedVariables()
     ns.db.oneWindow = false
+    if ns.db.savedFarms == nil then ns.db.savedFarms = true end
     for _, module in ipairs(ns.moduleOrder) do
         if module.OnEnable then pcall(module.OnEnable, module) end
     end
@@ -337,10 +338,7 @@ ns.Stats.Days = function(self, count, now)
     list[#list - 37].copper = 38600
     return list
 end
-local card
-for _, frame in ipairs(env.Descendants(ns.UI.frame)) do
-    if rawget(frame, "bestDay") then card = frame end
-end
+local card = ns.StatsUI.daysCard
 suite.check("the days card is there", card ~= nil)
 ns.StatsUI:DrawDays(card)
 local best = ns.Util.StripColor(card.bestDay:GetText())

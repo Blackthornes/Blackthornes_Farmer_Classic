@@ -607,4 +607,15 @@ function env.NewSuite(name)
     return suite
 end
 
+--- Every frame under `frame`, children first-come.
+function env.Descendants(frame, into)
+    into = into or {}
+    if type(frame) ~= "table" or type(rawget(frame, "GetChildren") or frame.GetChildren) ~= "function" then return into end
+    for _, child in ipairs({ frame:GetChildren() }) do
+        into[#into + 1] = child
+        env.Descendants(child, into)
+    end
+    return into
+end
+
 return env

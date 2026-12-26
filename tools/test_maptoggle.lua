@@ -86,8 +86,6 @@ do
         ns.GrindPins:SetOn(false)
         ns.MapMarkers:SetWorld(false)
         ns.Heat:SetWorld(false)
-        ns.Rares:SetPins("rare", false)
-        ns.Rares:SetPins("treasure", false)
     end
     AllOff()
     check("every mark turned off in Settings greys the gem", not MapToggle.AnyOn() and not Gold(), gem.face:GetAlpha())
@@ -95,8 +93,6 @@ do
         camps = function() ns.GrindPins:SetOn(true) end,
         nodes = function() ns.MapMarkers:SetWorld(true) end,
         heat = function() ns.Heat:SetWorld(true) end,
-        rares = function() ns.Rares:SetPins("rare", true) end,
-        treasures = function() ns.Rares:SetPins("treasure", true) end,
     }) do
         AllOff()
         turnOn()

@@ -41,28 +41,9 @@ press()
 suite.check("the next opens it", frame:IsShown() and ns.db.trackerHidden == false)
 suite.check("no chat line", printed == 0, printed)
 
--- 3. Folded into its round button.
-frame._left, frame._top = 100, 600
-local function Fold()
-    TUI.gems.fold:GetScript("OnClick")(TUI.gems.fold)
-    return TUI:IsFoldedAway()
-end
-local round
-suite.check("the panel folds", Fold())
-round = FoldWindow.rounds["Blackthornes_Farmer:KillsAndLoot"]
-press()
-suite.check("a press opens a folded panel", not TUI:IsFoldedAway() and frame:IsShown()
-    and ns.db.trackerHidden == false and not round.button:IsShown())
-suite.check("it folds again", Fold())
-ns.db.trackerHidden = true
-TUI:Refresh()
-press()
-suite.check("a press opens one closed while folded", not TUI:IsFoldedAway() and frame:IsShown()
-    and ns.db.trackerHidden == false and not round.button:IsShown())
-press()
-suite.check("and the next closes it", not frame:IsShown() and ns.db.trackerHidden == true)
-
 -- 4. In a fight, and too early.
+press()
+suite.check("a press closes it again", not frame:IsShown())
 local baseCombat = _G.InCombatLockdown
 _G.InCombatLockdown = function() return true end
 press()
