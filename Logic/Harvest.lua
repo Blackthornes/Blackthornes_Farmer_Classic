@@ -1322,6 +1322,35 @@ function Harvest:AskNames()
     C_Timer.After(self.ASK_FIRST, Step)
 end
 
+-- What else the save keeps by a mob's name follows it: what its skins
+-- gave, its kill speed, its share of each day, its best loot and how long
+-- its drops have been waited for.
+local function MoveByName(from, to)
+    local db = ns.db
+    local function Move(store, add)
+        if type(store) ~= "table" or store[from] == nil then return end
+        if store[to] == nil then
+            store[to] = store[from]
+        elseif not add then
+            return
+        elseif type(store[to]) == "table" and type(store[from]) == "table" then
+            AddCounts(store[to], store[from])
+        else
+            store[to] = (tonumber(store[to]) or 0) + (tonumber(store[from]) or 0)
+        end
+        store[from] = nil
+    end
+    Move(db.skinLog, true)
+    local stats = type(db.farmStats) == "table" and db.farmStats or {}
+    Move(stats.pace, true)
+    for _, day in pairs(type(stats.days) == "table" and stats.days or {}) do
+        if type(day) == "table" then Move(day.mobs, true) end
+    end
+    -- Not sums: one already begun under the new name stands.
+    Move(db.bestCorpses)
+    Move(db.dropWaits)
+end
+
 --- At login: moves what a dungeon left under a mob's English name to the
 --- name this client gives its ID, and notes the mobs still without one.
 function Harvest:NameStandIns(names, tracker)
@@ -1373,16 +1402,7 @@ function Harvest:NameStandIns(names, tracker)
                     end
                     for _, move in ipairs(moves) do self:MoveRecord(move[1], move[2], keep) end
                     Harvest.MoveTally(tracker, mob, keep)
-                    -- What its skins gave, kept by name too.
-                    local skins = ns.db.skinLog
-                    if type(skins) == "table" and type(skins[mob]) == "table" then
-                        if type(skins[keep]) == "table" then
-                            AddCounts(skins[keep], skins[mob])
-                        else
-                            skins[keep] = skins[mob]
-                        end
-                        skins[mob] = nil
-                    end
+                    MoveByName(mob, keep)
                     NoteOther(npcID, mob)
                     -- One on the hide list stays hidden.
                     if ns.DB:IsHiddenSource(mob) then ns.DB:Hide("source", keep) end
@@ -1390,6 +1410,17 @@ function Harvest:NameStandIns(names, tracker)
             end
         end
     end
+
+    -- The shipped rows of every mob moved, now or before, go by its new
+    -- name too, or it would be listed beside its own kills in English.
+    local rows = {}
+    for npcID, set in pairs(ByLocale("npcOtherNames", false) or {}) do
+        for other in pairs(type(set) == "table" and set or {}) do
+            if names[npcID] and DataName(npcID, other) and not self.leftAlone[npcID]
+                and not SharedName(other) then rows[other] = names[npcID] end
+        end
+    end
+    ns.DB:NameMobs(rows)
 end
 
 --- The name a corpse of mob `npcID`, called `name` by the client, is kept

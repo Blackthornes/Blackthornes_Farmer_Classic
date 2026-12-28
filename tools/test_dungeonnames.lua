@@ -84,6 +84,13 @@ suite.check("nothing is asked inside", next(asked) == nil)
 ns.DB:Hide("source", ENGLISH)
 ns.db.skinLog = { [ENGLISH] = { skins = 2, items = { ["Linen Cloth"] = 3 } },
     [GERMAN[HUNTER]] = { skins = 1, items = { ["Linen Cloth"] = 1 } } }
+-- What else is kept by the mob's name, and the shipped data's own row.
+ns.db.farmStats = { days = { ["2026-12-01"] = { mobs = { [ENGLISH] = 5, [GERMAN[HUNTER]] = 1 } } },
+    pace = { [ENGLISH] = { kills = 9, seconds = 90 } } }
+ns.db.bestCorpses = { [ENGLISH] = { worth = 500, n = 12 } }
+ns.db.dropWaits = { [ENGLISH] = { n = 7, items = { ["Linen Cloth"] = 4 } } }
+ns.DB:RegisterItem({ name = "Test Hide", id = 999001, sources = { { kind = "mob", name = ENGLISH,
+    zone = "Zul'Farrak", minLevel = 44, chance = 10 } } })
 
 -- Kept in the open world by an English client on this account.
 Harvest.records["Defias Rogue|Westfall|"] = { mob = "Defias Rogue", zone = "Westfall", corpses = 4,
@@ -126,6 +133,14 @@ suite.check("a mob on the hide list stays hidden", ns.DB:IsHiddenSource(GERMAN[H
 local skins = ns.GrindGather:Skins(GERMAN[HUNTER])
 suite.check("its skins move too", skins and skins.skins == 3 and skins.items["Linen Cloth"] == 4
     and ns.db.skinLog[ENGLISH] == nil)
+local stats = ns.db.farmStats
+suite.check("so do its kill speed and its days", stats.pace[GERMAN[HUNTER]].kills == 9
+    and stats.pace[ENGLISH] == nil and stats.days["2026-12-01"].mobs[GERMAN[HUNTER]] == 6
+    and stats.days["2026-12-01"].mobs[ENGLISH] == nil)
+suite.check("and its best loot and waits", ns.db.bestCorpses[GERMAN[HUNTER]].worth == 500
+    and ns.db.dropWaits[GERMAN[HUNTER]].n >= 7 and ns.db.bestCorpses[ENGLISH] == nil)
+suite.check("the shipped rows of it go by that name too, so it is listed once",
+    ns.DB:ByName()[ENGLISH] == nil and #(ns.DB:ByName()[GERMAN[HUNTER]] or {}) >= 1)
 suite.check("a goal on the English name still counts",
     ns.KillGoal.Counts({ mob = ENGLISH }, GERMAN[HUNTER]))
 Loot(HUNTER)
