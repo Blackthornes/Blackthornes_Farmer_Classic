@@ -562,14 +562,17 @@ local function MobHere(name, npc, memo)
     local own = Share:OwnNames()
     if own.mobs[name] then return name end
     npc = tonumber(npc)
-    if not npc then return name end
-    return Remember(memo, "m|" .. name, name, function()
+    local here = not npc and name or Remember(memo, "m|" .. name, name, function()
         local mine = own.npc[npc]
         if mine then return mine end
         if Util.EnglishClient() and ns.Harvest and ns.Harvest.KnownNpcName then
             return ns.Harvest.KnownNpcName(npc)
         end
     end)
+    -- A name whose kills moved to this client's own (Harvest:NameStandIns),
+    -- remembered from before that or sent with no ID, goes there too.
+    if own.mobs[here] or not ns.Harvest then return here end
+    return ns.Harvest:KeptNameOf(here)
 end
 
 --- The vein or herb `record.node` as this side names it.

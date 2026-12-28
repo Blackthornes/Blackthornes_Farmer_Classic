@@ -1237,6 +1237,9 @@ Harvest.ASK_PASSES = 3      -- times one mob is asked for per loading screen
 -- The mobs kept under their English name since login: { [id] = name }.
 Harvest.standIns = {}
 
+-- The mobs left under their English name for good: { [id] = true }.
+Harvest.leftAlone = {}
+
 -- The shipped names two IDs share, read once and only when needed.
 local sharedNames
 local function SharedName(name)
@@ -1256,7 +1259,9 @@ end
 --- The name mob `npcID` is kept under when all there is to go by is the
 --- shipped English `name`.
 function Harvest:StandInName(npcID, name)
-    if Util.EnglishClient() or self.standIns[npcID] or SharedName(name) then return name end
+    if Util.EnglishClient() or self.standIns[npcID] or self.leftAlone[npcID] or SharedName(name) then
+        return name
+    end
     local names = ByLocale("npcOneName", false)
     local kept = names and names[npcID]
     if type(kept) == "string" and kept ~= "" then return kept end
@@ -1320,7 +1325,7 @@ end
 --- At login: moves what a dungeon left under a mob's English name to the
 --- name this client gives its ID, and notes the mobs still without one.
 function Harvest:NameStandIns(names, tracker)
-    self.standIns = {}
+    self.standIns, self.leftAlone = {}, {}
     -- Each English name's ID, and whether it was only ever kept in dungeons.
     local found, idsOf = {}, {}
     for _, record in pairs(self.records) do
@@ -1347,7 +1352,10 @@ function Harvest:NameStandIns(names, tracker)
 
     for mob, entry in pairs(found) do
         local npcID = entry.npc
-        if npcID and entry.inside and OnlyID(mob, npcID) and not SharedName(mob) then
+        if npcID and not (entry.inside and OnlyID(mob, npcID)) then
+            -- Every ID under this name goes on under it: one line, as before.
+            for id in pairs(idsOf[mob]) do self.leftAlone[id] = true end
+        elseif npcID and not SharedName(mob) then
             local keep = names[npcID]
             if type(keep) ~= "string" or keep == "" then
                 self.standIns[npcID] = mob
@@ -1365,6 +1373,16 @@ function Harvest:NameStandIns(names, tracker)
                     end
                     for _, move in ipairs(moves) do self:MoveRecord(move[1], move[2], keep) end
                     Harvest.MoveTally(tracker, mob, keep)
+                    -- What its skins gave, kept by name too.
+                    local skins = ns.db.skinLog
+                    if type(skins) == "table" and type(skins[mob]) == "table" then
+                        if type(skins[keep]) == "table" then
+                            AddCounts(skins[keep], skins[mob])
+                        else
+                            skins[keep] = skins[mob]
+                        end
+                        skins[mob] = nil
+                    end
                     NoteOther(npcID, mob)
                     -- One on the hide list stays hidden.
                     if ns.DB:IsHiddenSource(mob) then ns.DB:Hide("source", keep) end
@@ -1380,7 +1398,9 @@ function Harvest:OneName(npcID, name)
     if type(npcID) ~= "number" or type(name) ~= "string" or name:match("^Creature #") then return name end
     if DataName(npcID, name) then
         local kept = self:StandInName(npcID, name)
-        if kept == name and not Util.EnglishClient() and not SharedName(name) then self.standIns[npcID] = name end
+        if kept == name and not Util.EnglishClient() and not self.leftAlone[npcID] and not SharedName(name) then
+            self.standIns[npcID] = name
+        end
         return kept
     end
     local names = ByLocale("npcOneName", true)
@@ -2170,7 +2190,10 @@ end
 --- others' and is never counted there under two names.
 function Harvest.GuildName(record)
     if type(record.mob) ~= "string" or not ns.Spots.IsInstance(record.zone) then return record.mob end
-    return Harvest.ExportName(record)
+    local name = Harvest.ExportName(record)
+    -- One kept here under both names goes as it is, or one would hide the other.
+    if Harvest.records[RecordKey(name, record.zone, record.location)] then return record.mob end
+    return name
 end
 
 --- The name this client keeps a guildmate's record's mob under.

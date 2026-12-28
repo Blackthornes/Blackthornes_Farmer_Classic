@@ -82,6 +82,8 @@ suite.check("inside, the English name stands in", Kills(ENGLISH) == 2, Kills(ENG
 fire(ns.eventFrame, "PLAYER_ENTERING_WORLD")
 suite.check("nothing is asked inside", next(asked) == nil)
 ns.DB:Hide("source", ENGLISH)
+ns.db.skinLog = { [ENGLISH] = { skins = 2, items = { ["Linen Cloth"] = 3 } },
+    [GERMAN[HUNTER]] = { skins = 1, items = { ["Linen Cloth"] = 1 } } }
 
 -- Kept in the open world by an English client on this account.
 Harvest.records["Defias Rogue|Westfall|"] = { mob = "Defias Rogue", zone = "Westfall", corpses = 4,
@@ -121,6 +123,9 @@ suite.check("its drops", record and record.items["Linen Cloth"].count == 3
     and ns.db.tracker.mobs[GERMAN[HUNTER]].items["Linen Cloth"] == 3)
 suite.check("and its ID", record and record.npc == HUNTER)
 suite.check("a mob on the hide list stays hidden", ns.DB:IsHiddenSource(GERMAN[HUNTER]))
+local skins = ns.GrindGather:Skins(GERMAN[HUNTER])
+suite.check("its skins move too", skins and skins.skins == 3 and skins.items["Linen Cloth"] == 4
+    and ns.db.skinLog[ENGLISH] == nil)
 suite.check("a goal on the English name still counts",
     ns.KillGoal.Counts({ mob = ENGLISH }, GERMAN[HUNTER]))
 Loot(HUNTER)
@@ -162,6 +167,36 @@ ns.Share.ownNames, ns.Share.learned = nil, nil
 local key, theirs = ns.Share.Canonical("h", ENGLISH .. "|Zul'Farrak|",
     { mob = ENGLISH, zone = "Zul'Farrak", npc = HUNTER, corpses = 1, items = {} }, {})
 suite.check("a partner's English record meets it", theirs.mob == GERMAN[HUNTER], key)
+
+-- The partner's next update, its name remembered from before the move or
+-- its tally sent alone: neither may bring the English line back.
+ns.Share.ownNames, ns.Share.learned = nil, nil
+local _, again = ns.Share.Canonical("h", ENGLISH .. "|Zul'Farrak|",
+    { mob = ENGLISH, zone = "Zul'Farrak", npc = HUNTER, corpses = 2, items = {} },
+    { count = 1, ["m|" .. ENGLISH] = ENGLISH })
+suite.check("a name remembered from before the move follows it", again.mob == GERMAN[HUNTER], again.mob)
+ns.Share.learned = nil
+local tallyKey = ns.Share.Canonical("k", ENGLISH, { kills = 2, copper = 0, coinKills = 2 }, {})
+suite.check("so does a tally sent alone", tallyKey == GERMAN[HUNTER], tallyKey)
+
+--------------------------------------------------------------------------------
+-- Kept in English both outside and in a dungeon: one line, as before
+--------------------------------------------------------------------------------
+
+Client("deDE")
+Harvest.records["Defias Rogue|Westfall|"] = { mob = "Defias Rogue", zone = "Westfall", corpses = 4,
+    npc = OUTSIDE, items = {} }
+ns.db.tracker.mobs["Defias Rogue"] = { kills = 4, copper = 0, coinKills = 4, items = {}, qty = {},
+    stacks = {}, places = { Westfall = 4 } }
+Harvest:OneNamePerMob()
+Loot(OUTSIDE)
+Leave()
+Harvest:OneNamePerMob()
+inside = true
+Loot(OUTSIDE)
+suite.check("a mob kept in English outside too is not asked for", asked[OUTSIDE] == nil)
+suite.check("and stays one line", Kills("Defias Rogue") == 6 and Kills(GERMAN[OUTSIDE]) == nil,
+    Kills("Defias Rogue"))
 
 --------------------------------------------------------------------------------
 -- Seen alive where the client does name it
