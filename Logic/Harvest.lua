@@ -1327,12 +1327,10 @@ end
 -- its drops have been waited for.
 local function MoveByName(from, to)
     local db = ns.db
-    local function Move(store, add)
+    local function Move(store)
         if type(store) ~= "table" or store[from] == nil then return end
         if store[to] == nil then
             store[to] = store[from]
-        elseif not add then
-            return
         elseif type(store[to]) == "table" and type(store[from]) == "table" then
             AddCounts(store[to], store[from])
         else
@@ -1340,15 +1338,28 @@ local function MoveByName(from, to)
         end
         store[from] = nil
     end
-    Move(db.skinLog, true)
+    Move(db.skinLog)
     local stats = type(db.farmStats) == "table" and db.farmStats or {}
-    Move(stats.pace, true)
+    Move(stats.pace)
     for _, day in pairs(type(stats.days) == "table" and stats.days or {}) do
-        if type(day) == "table" then Move(day.mobs, true) end
+        if type(day) == "table" then Move(day.mobs) end
     end
-    -- Not sums: one already begun under the new name stands.
-    Move(db.bestCorpses)
-    Move(db.dropWaits)
+    -- Not sums: the best corpse is the better of the two, and of two waits
+    -- the one over more kills stands.
+    local function Number(entry, field) return type(entry) == "table" and tonumber(entry[field]) or 0 end
+    local best = type(db.bestCorpses) == "table" and db.bestCorpses or {}
+    if type(best[from]) == "table" and type(best[to]) == "table" then
+        best[to] = { worth = math.max(Number(best[from], "worth"), Number(best[to], "worth")),
+            n = Number(best[from], "n") + Number(best[to], "n") }
+        best[from] = nil
+    end
+    Move(best)
+    local waits = type(db.dropWaits) == "table" and db.dropWaits or {}
+    if type(waits[to]) == "table" then
+        if Number(waits[from], "n") > Number(waits[to], "n") then waits[to] = waits[from] end
+        waits[from] = nil
+    end
+    Move(waits)
 end
 
 --- At login: moves what a dungeon left under a mob's English name to the
@@ -2216,12 +2227,19 @@ function Harvest.ExportName(record)
     return record.mob
 end
 
---- The name a guildmate is sent a record's mob under: a dungeon mob goes
---- by its English name, as before it had this client's, so it meets the
+--- The name a guildmate is sent a record's mob under: a dungeon mob whose
+--- kills moved goes by its English name, as it did before, so it meets the
 --- others' and is never counted there under two names.
 function Harvest.GuildName(record)
     if type(record.mob) ~= "string" or not ns.Spots.IsInstance(record.zone) then return record.mob end
     local name = Harvest.ExportName(record)
+    -- Only one they were sent in English before its kills moved.
+    local npcID, moved = tonumber(record.npc), false
+    for _, others in pairs(type(ns.db.npcOtherNames) == "table" and ns.db.npcOtherNames or {}) do
+        local set = type(others) == "table" and others[npcID]
+        if type(set) == "table" and set[name] then moved = true end
+    end
+    if not moved then return record.mob end
     -- One kept here under both names goes as it is, or one would hide the other.
     if Harvest.records[RecordKey(name, record.zone, record.location)] then return record.mob end
     return name

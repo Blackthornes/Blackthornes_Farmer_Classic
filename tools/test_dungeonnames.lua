@@ -87,8 +87,9 @@ ns.db.skinLog = { [ENGLISH] = { skins = 2, items = { ["Linen Cloth"] = 3 } },
 -- What else is kept by the mob's name, and the shipped data's own row.
 ns.db.farmStats = { days = { ["2026-12-01"] = { mobs = { [ENGLISH] = 5, [GERMAN[HUNTER]] = 1 } } },
     pace = { [ENGLISH] = { kills = 9, seconds = 90 } } }
-ns.db.bestCorpses = { [ENGLISH] = { worth = 500, n = 12 } }
-ns.db.dropWaits = { [ENGLISH] = { n = 7, items = { ["Linen Cloth"] = 4 } } }
+ns.db.bestCorpses = { [ENGLISH] = { worth = 500, n = 12 }, [GERMAN[HUNTER]] = { worth = 20, n = 1 } }
+ns.db.dropWaits = { [ENGLISH] = { n = 7, items = { ["Linen Cloth"] = 4 } },
+    [GERMAN[HUNTER]] = { n = 1, items = {} } }
 ns.DB:RegisterItem({ name = "Test Hide", id = 999001, sources = { { kind = "mob", name = ENGLISH,
     zone = "Zul'Farrak", minLevel = 44, chance = 10 } } })
 
@@ -139,6 +140,8 @@ suite.check("so do its kill speed and its days", stats.pace[GERMAN[HUNTER]].kill
     and stats.days["2026-12-01"].mobs[ENGLISH] == nil)
 suite.check("and its best loot and waits", ns.db.bestCorpses[GERMAN[HUNTER]].worth == 500
     and ns.db.dropWaits[GERMAN[HUNTER]].n >= 7 and ns.db.bestCorpses[ENGLISH] == nil)
+ns.DB:Unhide("source", GERMAN[HUNTER])
+ns.DB:Unhide("source", ENGLISH)
 suite.check("the shipped rows of it go by that name too, so it is listed once",
     ns.DB:ByName()[ENGLISH] == nil and #(ns.DB:ByName()[GERMAN[HUNTER]] or {}) >= 1)
 suite.check("a goal on the English name still counts",
@@ -167,6 +170,8 @@ local sent
 ns.Share:Build({ sections = { h = true }, dataNames = true }, function(manifest) sent = manifest.h end)
 suite.check("under its English key", sent and sent[ns.Comm.Hash(ENGLISH .. "|Zul'Farrak|")] ~= nil
     and sent[ns.Comm.Hash(GERMAN[HUNTER] .. "|Zul'Farrak|")] == nil)
+suite.check("one always kept in German goes as it is",
+    Harvest.GuildName({ mob = GERMAN[BOSS] .. "x", npc = BOSS, zone = "Zul'Farrak" }) == GERMAN[BOSS] .. "x")
 suite.check("an open world mob goes as it is kept",
     Harvest.GuildName({ mob = "Defias-Schurke", npc = OUTSIDE, zone = "Westfall" }) == "Defias-Schurke")
 ns.db.shareGuild = true
