@@ -885,6 +885,16 @@ local function Slices(list, each, done)
     Step()
 end
 
+--- The key and record as a partner is sent them. A guildmate, who keeps
+--- names as they come, gets a dungeon mob's shipped English one.
+local function SentAs(state, section, key, out)
+    if not state.dataNames or section.key ~= "h" then return key, out end
+    local name = ns.Harvest.GuildName(out)
+    if name == out.mob then return key, out end
+    out.mob = name
+    return KEYS.h(out), out
+end
+
 --- What is this side's own, as { [section] = { [short key] = short hash } },
 --- with the full keys kept in `state.keys` to look records up again.
 function Share:Build(state, done)
@@ -915,7 +925,9 @@ function Share:Build(state, done)
 
         local out, any = Export(section.spec, data, CreditsFor(section, key))
         if not any then return end
-        local short = Comm.Hash(key)
+        local sent
+        sent, out = SentAs(state, section, key, out)
+        local short = Comm.Hash(sent)
         manifest[section.key][short] = Comm.Hash(Serialize.EncodeCanonical(out))
         keys[section.key][short] = key
         counts[section.key] = (counts[section.key] or 0) + 1
@@ -1093,8 +1105,10 @@ function Share:Serve(state)
             if type(data) == "table" then
                 local out, any = Export(job.section.spec, data, CreditsFor(job.section, job.key))
                 if any then
+                    local sent
+                    sent, out = SentAs(state, job.section, job.key, out)
                     local hash = Comm.Hash(Serialize.EncodeCanonical(out))
-                    batch[#batch + 1] = { s = job.section.key, k = job.key, h = hash, d = out }
+                    batch[#batch + 1] = { s = job.section.key, k = sent, h = hash, d = out }
                 end
             end
         end

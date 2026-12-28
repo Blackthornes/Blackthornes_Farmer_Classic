@@ -198,7 +198,7 @@ function KillTooltip:MobName(unit, guid)
         if name then return ns.Harvest:KeptName(npcID, name) end
     end
     if not npcID then return nil end
-    return ns.Harvest.KnownNpcName(npcID) or ("Creature #%d"):format(npcID)
+    return ns.Harvest:KeptName(npcID, ns.Harvest.KnownNpcName(npcID)) or ("Creature #%d"):format(npcID)
 end
 
 --- Kills of a mob's line from the saved tally, 0 for one never killed. A
@@ -478,7 +478,7 @@ end
 function KillTooltip:Learn(tooltip, data)
     local unit, guid = self:UnitFor(tooltip, data)
     local npcID = ns.Harvest.NpcID(guid)
-    if not npcID or ns.Harvest.KnownNpcName(npcID) then return end
+    if not npcID or ns.Harvest.KnownNpcName(npcID) and not ns.Harvest:WantsName(npcID) then return end
     local name
     if unit and type(UnitName) == "function" then
         local ok, value = pcall(UnitName, unit)
