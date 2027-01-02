@@ -245,6 +245,17 @@ Copied over since, one at a time:
   Not taken: `7f1f8d9` and `f6a0146` (coin by level, which leans on Grind
   to 60), `bf65ceb`, `a2eff9c`, `2c7d093` (Saved Spots), and the rest of
   `df8982a` (shelves and one Settings window, Forever only).
+  The 2027-01-02 catch-up (the week's idea check), up to Forever
+  `678ddf0`: `f5fc05a` Hide Count After 20 Kills on nameplates
+  (`killPlatesHideDone`, off unless ticked); `abb34cf`, `07b9643` and the
+  commits after them, dungeon mob names in the client's language (without
+  Forever's harvest spot packing); `db1a1cd`, `c52dedac`, `4f19c45` the
+  bug shape check (the Era copy leaves out the glass look, bare item info
+  and ReloadUI shapes, which are fine on Era). Not taken: `3f4bba8`,
+  `d063017`, `b2a2d61` (the world drop line reads only the record that
+  moved), built on the World Drops tiles that wait for a mockup;
+  `e621d91`, `8ed1776`, `8f0f88a`, `c032bd9` (the Rankings loading bar), a
+  new look that waits for a mockup.
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.
