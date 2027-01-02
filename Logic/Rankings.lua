@@ -524,6 +524,15 @@ function Rankings:LeftOut(mobName)
     return self.OutsideOnly() and self:InDungeon(mobName)
 end
 
+--- The database's place for a mob and the mob's levels, as the board has
+--- them: { spot, level, minLevel, maxLevel }. Nothing is priced for it.
+function Rankings:Home(mobName)
+    local spot = self:Spot(mobName)
+    if spot and self.OutsideOnly() and SourceInside(spot) then spot = OutsideSpot(mobName) or spot end
+    local level, low, high = self:LevelFor(mobName, spot)
+    return { spot = spot, level = level, minLevel = low, maxLevel = high }
+end
+
 --- One entry for a mob, or nil when it is on no list.
 function Rankings:Entry(mobName)
     local Tracker = ns.Tracker
@@ -535,8 +544,8 @@ function Rankings:Entry(mobName)
     if value and excludeFrom then value, details = self.WithoutQuality(value, details, excludeFrom) end
     if value and self.VendorOnly() then value, details = self.AtVendor(value, details) end
     local summary = ns.Tracker:Summary(mobName)
-    local spot = self:Spot(mobName)
-    if spot and self.OutsideOnly() and SourceInside(spot) then spot = OutsideSpot(mobName) or spot end
+    local home = self:Home(mobName)
+    local spot = home.spot
 
     local entry = {
         mob = mobName,
@@ -545,8 +554,10 @@ function Rankings:Entry(mobName)
         kills = summary and summary.kills or 0,
         needed = summary and summary.needed or 0,
         spot = spot,
+        level = home.level,
+        minLevel = home.minLevel,
+        maxLevel = home.maxLevel,
     }
-    entry.level, entry.minLevel, entry.maxLevel = self:LevelFor(mobName, spot)
 
     -- Where you farm it beats where the database says it lives.
     -- With "Outside dungeons only" ticked, an open world place goes first.
@@ -599,15 +610,16 @@ end
 --- Put one mob on `board`, when it belongs there. A mob on the hide list
 --- is not ranked (DB:IsHiddenSource), nor a dungeon's with "Outside
 --- dungeons only" ticked, nor one far from `level` with "Near my level"
---- ticked.
+--- ticked. The level is asked first: pricing a mob is the slow part, and
+--- with the box ticked most mobs are far.
 function Rankings:AddTo(board, name, level)
-    local entry = not self:LeftOut(name) and self:Entry(name)
-    if entry and self:NearYou(entry, level) then
-        local list = board[entry.group]
-        list[#list + 1] = entry
-        return entry
-    end
-    return nil
+    if self:LeftOut(name) then return nil end
+    if self.NearLevel() and not self:NearYou(self:Home(name), level) then return nil end
+    local entry = self:Entry(name)
+    if not entry then return nil end
+    local list = board[entry.group]
+    list[#list + 1] = entry
+    return entry
 end
 
 --- Sort a filled board and number its ranks. Returns the board.
@@ -680,19 +692,40 @@ local function Clock()
     return ok and tonumber(now) or nil
 end
 
+--- What decides which mobs are on the board and what a kill of each is
+--- worth, as one text: the choices on the tab, your level with "Near my
+--- level" ticked, and the hide list.
+function Rankings:Choices()
+    local DB = ns.DB
+    return table.concat({ tostring(self.OutsideOnly()), self.Exclude(), tostring(self.VendorOnly()),
+        tostring(self.MineOnly()), tostring(self.NearLevel() and (self.PlayerLevel() or true)),
+        tostring(DB.hiddenVersion), tostring(DB:ShowsSkinning()) }, "|")
+end
+
+--- How much of the build under way is done, 0 to 1: mobs worked out, out of
+--- all of them. Nil when none is.
+function Rankings:Share()
+    local job = self.job
+    if not job or #job.names == 0 then return nil end
+    return (job.at - 1) / #job.names
+end
+
 --- Build the board over a few frames and call `done(board)` with it. The
 --- first slice runs at once, so a short board is ready before this
 --- returns. Asking again drops the build under way: only the newest
 --- calls back. Without a timer it is Build, at once. `each(entry)`, when
 --- given, is called for every mob as it goes on the board, inside the
---- slice's time (the tab measures its texts there).
-function Rankings:BuildSoon(done, each)
+--- slice's time (the tab measures its texts there). `last(tick)`, when
+--- given, runs after the last mob: work of the caller's that `tick` lays out
+--- over frames in the same slices.
+function Rankings:BuildSoon(done, each, last)
     local after = C_Timer and C_Timer.After
     local job = {
         names = self:Names(),
         at = 1,
         board = { measured = {}, estimate = {}, pending = {} },
         level = self.NearLevel() and self.PlayerLevel() or nil,
+        choices = self:Choices(),
         -- Each item's price, kept for the whole build: the slices share it.
         units = {},
         worth = {},
@@ -700,27 +733,44 @@ function Rankings:BuildSoon(done, each)
     self.job = job
     local sliced = type(after) == "function"
 
-    -- One slice: mobs until the time is up.
+    -- Is this slice's time up? Asked after each piece of work.
+    local started, count
+    local function Full()
+        count = count + 1
+        if not sliced then return false end
+        if not started then return count >= self.SLICE_MOBS end
+        local now = Clock()
+        return not now or now - started >= self.SLICE_MS
+    end
+
+    local lastWork = last and coroutine.create(function()
+        last(function()
+            if Full() then coroutine.yield() end
+        end)
+    end)
+
+    -- One slice: mobs until the time is up, then the caller's last work.
+    -- True when all of it is done.
     local function Slice()
-        local started, count = Clock(), 0
+        started, count = Clock(), 0
         while job.at <= #job.names do
             local entry = self:AddTo(job.board, job.names[job.at], job.level)
             if entry and each then each(entry) end
             job.at = job.at + 1
-            count = count + 1
-            if sliced then
-                if started then
-                    local now = Clock()
-                    if not now or now - started >= self.SLICE_MS then break end
-                elseif count >= self.SLICE_MOBS then
-                    break
-                end
-            end
+            if Full() then return false end
         end
+        if not lastWork then return true end
+        local ok, err = coroutine.resume(lastWork)
+        if not ok then ns.Debug("rankings, after the mobs:", tostring(err)) end
+        return coroutine.status(lastWork) == "dead"
     end
 
     local function Step()
         if self.job ~= job then return end
+        -- A choice that moved, even for a moment, leaves mobs worked out by
+        -- the old one and the new one on one board: it matches neither, so
+        -- the tab's next asking starts over.
+        if job.choices ~= self:Choices() then job.choices = false end
 
         -- Each slice is a pass of its own (Value:BeginPass), so no pass is
         -- left open between frames. The prices it learns are the build's,
@@ -733,14 +783,14 @@ function Rankings:BuildSoon(done, each)
             Value.pass.units = job.units
             Value.pass.worth = job.worth
         end
-        local ok, err = pcall(Slice)
+        local ok, finished = pcall(Slice)
         if mine then Value:EndPass() end
         if not ok then
             self.job = nil
-            error(err, 0)
+            error(finished, 0)
         end
 
-        if job.at > #job.names then
+        if finished then
             self.job = nil
             done(self:Finish(job.board))
             return

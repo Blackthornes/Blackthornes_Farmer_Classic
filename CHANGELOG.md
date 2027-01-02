@@ -4,6 +4,11 @@ Versions follow [semantic versioning](https://semver.org): the middle number
 moves for new behaviour, the last for fixes alone. The newest version goes at
 the top; a release is refused if its version has no section here.
 
+## 0.18.0
+
+- Rankings show a loading bar while your list is built.
+- Various bug fixes.
+
 ## 0.17.0
 
 - Nameplates can hide the kill count once a mob has 20 kills.

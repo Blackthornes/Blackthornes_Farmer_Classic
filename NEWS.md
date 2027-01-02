@@ -23,6 +23,14 @@ tell a friend: no hype, no questions to the reader, no exclamation marks
 outside the thanks line, no dashes as punctuation, no "now you can". The
 tool prints a note for a shipped line that reads like an advert.
 
+## 0.18.0
+
+- Rankings show a loading bar while your list is built.
+
+Fixes and changes:
+
+- Various bug fixes.
+
 ## 0.17.0
 
 - Nameplates can hide the kill count once a mob has 20 kills.

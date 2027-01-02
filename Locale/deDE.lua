@@ -2325,3 +2325,6 @@ L["a mob, a zone, a level, or a drop"] = "Gegner, Gebiet, Stufe oder Beute"
 -- An off switch for every window that opens by itself (2026-12-26)
 L["Unlocked Banner:"] = "Freigeschaltet-Banner:"
 L["Goal Done Window:"] = "Fenster „Ziel erreicht“:"
+
+-- The Rankings loading bar
+L["Loading: %d%%"] = "Wird geladen: %d%%"

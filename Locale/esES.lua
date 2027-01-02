@@ -2324,3 +2324,6 @@ L["a mob, a zone, a level, or a drop"] = "un enemigo, una zona, un nivel o un bo
 -- An off switch for every window that opens by itself (2026-12-26)
 L["Unlocked Banner:"] = "Cartel de desbloqueo:"
 L["Goal Done Window:"] = "Ventana de objetivo cumplido:"
+
+-- The Rankings loading bar
+L["Loading: %d%%"] = "Cargando: %d%%"
