@@ -621,6 +621,9 @@ end
 -- How many rows MobsSoon reads a frame, and who waits for it.
 Grinding.SLICE = 600
 Grinding.builds = 0
+-- Reading the rows is about three quarters of the work; the steps after it
+-- go over the mobs found, three times (Grinding:Share).
+Grinding.ROWS_SHARE = 0.75
 local waiters = {}
 
 local function Built(self, cache, stamp, shape)
@@ -671,10 +674,11 @@ function Grinding:MobsSoon(done)
     if type(done) == "function" then waiters[done] = true end
 
     if not self.job then
-        local job = { stamp = stamp, shape = shape }
+        local job = { stamp = stamp, shape = shape, read = 0, rows = ns.DB:CountSources() }
         local left = Grinding.SLICE
         job.work = coroutine.create(function()
             return BuildMobs(function()
+                job.read = job.read + 1
                 left = left - 1
                 if left <= 0 then
                     left = Grinding.SLICE
@@ -706,6 +710,19 @@ function Grinding:MobsSoon(done)
     if self.cache and self.cacheStamp == stamp then return self.cache end
     if self.cache then return self.cache, true end
     return nil
+end
+
+--- How much of the list MobsSoon is laying out is done, 0 to 1. Nil when
+--- none is being laid out.
+function Grinding:Share()
+    local job = self.job
+    if not job then return nil end
+    local rows = math.max(1, job.rows)
+    if job.read <= rows then return job.read / rows * Grinding.ROWS_SHARE end
+    -- How many mobs came out is not known here: a third of the rows is
+    -- what the steps after them come to.
+    local rest = math.min(1, (job.read - rows) / (rows / 3))
+    return Grinding.ROWS_SHARE + rest * (1 - Grinding.ROWS_SHARE)
 end
 
 --- Does `mob` fall in the level band low..high? Any overlap counts.

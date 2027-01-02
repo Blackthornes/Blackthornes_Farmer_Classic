@@ -1508,13 +1508,19 @@ function Widgets.CreateRowList(parent, opts)
     end
 
     --- Bring the rows on screen in one after another, top down: a new set
-    --- of results arriving rather than appearing. Full effects only.
-    function list:Arrive()
+    --- of results arriving rather than appearing. Full effects only. With
+    --- `firstStays` the top row is there at once: it takes the place of a
+    --- loading bar, and fading in it would blink dark.
+    function list:Arrive(firstStays)
         if Motion.Level() ~= "full" then return end
 
         local shown = 0
-        for _, row in ipairs(self.rows) do
-            if row:IsShown() and row.data then
+        for index, row in ipairs(self.rows) do
+            if index == 1 and firstStays then
+                Motion:Stop(row, "arrive")
+                row:SetAlpha(1)
+                shown = 1
+            elseif row:IsShown() and row.data then
                 shown = shown + 1
                 local delay = math.min(shown - 1, 14) * 0.02
                 Motion:Run(row, "arrive", 0.22, function(p) row:SetAlpha(p) end,
@@ -1544,6 +1550,162 @@ function Widgets.CreateRowList(parent, opts)
     end)
 
     return list
+end
+
+--------------------------------------------------------------------------------
+-- Loading bar
+--------------------------------------------------------------------------------
+
+-- The bar in the place of a list's first line while the list is worked out
+-- over frames (the owner, 2026-12-28, from a mockup): gold filling from the
+-- left, with "Loading: 53%" on it. A list that is nearly there shows none,
+-- so the bar never flashes: it stays away for LOADING_QUIET seconds, then
+-- comes only when the pace says LOADING_WORTH seconds or more are left, on
+-- LOADING_SURE frames in a row.
+Widgets.LOADING_HEIGHT = 20
+Widgets.LOADING_QUIET = 0.25
+Widgets.LOADING_WORTH = 0.5
+Widgets.LOADING_SURE = 3
+-- The end of the work is the list itself, so the bar stops short of full.
+Widgets.LOADING_MOST = 0.99
+
+--- A loading bar on `parent`, for the caller to place. `share()` says how
+--- much is done, 0 to 1, nil when it can't say just now, or false when
+--- nothing is being worked out any more.
+--   bar:Begin()    the list is being worked out; nothing changes when the
+--                  bar already runs
+--   bar:Restart()  the work began again from its start
+--   bar:Finish()   the list is here, or gone; true when the bar was seen
+function Widgets.CreateLoadingBar(parent, share)
+    local bar = CreateFrame("Frame", nil, parent)
+    bar:SetHeight(Widgets.LOADING_HEIGHT)
+    bar.running = false
+    bar:Hide()
+
+    -- What is seen, apart from the frame that counts the time.
+    local face = CreateFrame("Frame", nil, bar)
+    face:SetAllPoints(bar)
+    face:Hide()
+    bar.face = face
+
+    local track = Theme.Fill(face, "glassAlt")
+    local line = face:CreateTexture(nil, "BACKGROUND", nil, 1)
+    line:SetPoint("BOTTOMLEFT")
+    line:SetPoint("BOTTOMRIGHT")
+    line:SetHeight(1)
+
+    local fill = face:CreateTexture(nil, "BORDER")
+    fill:SetPoint("TOPLEFT")
+    fill:SetPoint("BOTTOMLEFT", 0, 1)
+    bar.fill = fill
+
+    local stripe = face:CreateTexture(nil, "ARTWORK")
+    stripe:SetPoint("TOPLEFT")
+    stripe:SetPoint("BOTTOMLEFT")
+    stripe:SetWidth(2)
+
+    local edge = face:CreateTexture(nil, "ARTWORK", nil, 1)
+    edge:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
+    edge:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+    edge:SetWidth(2)
+    bar.edge = edge
+
+    local words = Theme.CreateLabel(face, "small", "accentHi")
+    words:SetPoint("LEFT", 8, 0)
+    bar.words = words
+
+    -- Every color by its key, each time the bar comes up.
+    local function Paint()
+        track:SetColorTexture(Theme.Unpack("glassAlt"))
+        -- As the list's own lines and headings draw them.
+        line:SetColorTexture(Theme.Unpack("border", 0.6))
+        stripe:SetColorTexture(Theme.Unpack("accent", 0.8))
+        edge:SetColorTexture(Theme.Unpack("accentHi"))
+        words:SetTextColor(Theme.Unpack("accentHi"))
+        bar.past = nil
+    end
+
+    -- The gold, softer while its bright end is still under the words.
+    local function Gold(past)
+        if past == bar.past then return end
+        bar.past = past
+        local game = ns.BlizzardLook and ns.BlizzardLook.On()
+        Theme.LightGradient(fill, "HORIZONTAL", "accent", game and 0.34 or 0.20, game and past and 0.74 or 0.52, 1)
+    end
+
+    -- The fill moves every frame; the words only with the whole number.
+    local function Draw()
+        local width = (tonumber(bar:GetWidth()) or 0) * bar.done
+        local percent = math.floor(bar.done * 100 + 0.0001)
+        if percent ~= bar.percent then
+            bar.percent = percent
+            local text = L.Format("Loading: %d%%", percent)
+            words:SetText(text)
+            bar.wordsEnd = 8 + Theme.TextWidth("small", text) + 8
+        end
+        -- No bright line through the words.
+        local past = width > bar.wordsEnd
+        Gold(past)
+        edge:SetShown(past)
+        fill:SetShown(width >= 1)
+        if width >= 1 then fill:SetWidth(width) end
+    end
+
+    -- The quiet start and the pace are counted from here.
+    local function Watch()
+        bar.waited, bar.from, bar.sure = 0, false, 0
+    end
+
+    function bar:Begin()
+        if self.running then return end
+        self.running = true
+        self.done, self.percent = 0, nil
+        Watch()
+        face:Hide()
+        self:Show()
+    end
+
+    function bar:Restart()
+        if not self.running then return end
+        self.done = 0
+        Watch()
+    end
+
+    function bar:Finish()
+        local seen = self.running and face:IsShown()
+        self.running = false
+        face:Hide()
+        self:Hide()
+        return seen and true or false
+    end
+
+    function bar:Step(elapsed)
+        local part = share()
+        if part == false then self:Finish() end
+        if not part then return end
+        -- Never backward, whatever the count does.
+        self.done = math.max(self.done, math.min(Widgets.LOADING_MOST, part))
+
+        if not face:IsShown() then
+            self.waited = self.waited + (tonumber(elapsed) or 0)
+            self.from = self.from or part
+            local moved = part - self.from
+            local left = moved > 0 and (1 - part) * self.waited / moved or math.huge
+            self.sure = left >= Widgets.LOADING_WORTH and self.sure + 1 or 0
+            if self.waited < Widgets.LOADING_QUIET or self.sure < Widgets.LOADING_SURE then return end
+            Paint()
+            face:Show()
+        end
+        Draw()
+    end
+
+    bar:SetScript("OnUpdate", function(self, elapsed) self:Step(elapsed) end)
+    -- The tab was away and is back: the quiet start again.
+    bar:SetScript("OnShow", function()
+        Watch()
+        face:Hide()
+    end)
+    return bar
 end
 
 --------------------------------------------------------------------------------

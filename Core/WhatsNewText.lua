@@ -5,6 +5,9 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "0.18.0", lines = {
+        "Rankings show a loading bar while your list is built.",
+    } },
     { version = "0.17.0", lines = {
         "Nameplates can hide the kill count once a mob has 20 kills.",
     } },
@@ -12,14 +15,5 @@ ns.WHATS_NEW = {
         "A key opens and closes Kills & Loot.",
         "Every window that opens by itself can be turned off.",
         "Search shows the places nearest your level first.",
-    } },
-    { version = "0.15.0", lines = {
-        "Rankings has a search box for mobs, zones, levels and drops.",
-        "Lockboxes have their own page on the Grind tab, with chests on the map.",
-        "The gather arrow moves on past spots you already reached.",
-        "Take Me There is on the Rankings right-click menu.",
-        "A lock gem keeps Kills & Loot and the Zone Board in place.",
-        "Clams and sacks already in your bags can be opened.",
-        "Middle-click the minimap button to bring back Kills & Loot.",
     } },
 }

@@ -251,11 +251,19 @@ Copied over since, one at a time:
   commits after them, dungeon mob names in the client's language (without
   Forever's harvest spot packing); `db1a1cd`, `c52dedac`, `4f19c45` the
   bug shape check (the Era copy leaves out the glass look, bare item info
-  and ReloadUI shapes, which are fine on Era). Not taken: `3f4bba8`,
-  `d063017`, `b2a2d61` (the world drop line reads only the record that
-  moved), built on the World Drops tiles that wait for a mockup;
-  `e621d91`, `8ed1776`, `8f0f88a`, `c032bd9` (the Rankings loading bar), a
-  new look that waits for a mockup.
+  and ReloadUI shapes, which are fine on Era).
+- The world drop line and the Rankings loading bar (2027-01-02, the owner
+  said build them with no mockup): `3f4bba8`, `d063017`, `b2a2d61` (a kill
+  reads only the drop record that moved, the first read always ends). Era
+  takes Forever's whole `Logic/WorldDrops.lua` as it stood at `b2a2d61`,
+  so the tiles' colour logic from `0aa907e` is in it, unused: the tiles'
+  look (`0aa907e`, `c62c17c` in `UI/Rankings.lua`) still waits for a
+  mockup. `WorldDrops.GreenWorth` stays for Era's rows, through `Worth`.
+  `e621d91`, `8ed1776`, `8f0f88a`, `c032bd9` (the Rankings first list
+  stops starting over, with a loading bar, `Widgets.CreateLoadingBar`),
+  without Grind to 60's parts (`UI/LevelUpView.lua`, `Rankings.CoinNear`);
+  Era keeps its Rankings footer. Tested in `tools/test_lootfreeze.lua` and
+  `tools/test_loadingbar.lua`.
 
 Every catch-up reads `docs/CLASSIC_DIFFERENCES.md` first, and the PR that
 brings Forever commits over updates the line above to the newest one it took.

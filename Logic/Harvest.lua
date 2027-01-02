@@ -1088,6 +1088,8 @@ function Harvest:MoveRecord(key, old, name)
     if newKey == key then return end
     local into = self.records[newKey]
     self.records[key] = nil
+    -- What is summed from the records is looked at again (WorldDrops).
+    self.changes = (self.changes or 0) + 1
     local twice, spec = MoveCredit("h", key, newKey)
 
     if not into then

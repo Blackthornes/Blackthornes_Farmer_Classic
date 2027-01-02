@@ -1629,6 +1629,21 @@ takes out drops of quality `from` and better (`EXCLUDE_FROM`); Vendor only
 none|epic|rare|uncommon`; the old `/farm rankings uncommon [on|off]` still
 works.
 
+## The Rankings loading bar
+
+The owner said build it (2027-01-02, from Forever's `e621d91`, `8ed1776`,
+`8f0f88a`, `c032bd9`, no mockup needed): a first Rankings list no longer
+starts over when an item's rarity or a kill lands while it is built (built
+to its end and drawn, then once more; a changed switch, the hide list or a
+level up still start it over), and a gold bar in the first line's place
+says "Loading: 53%" (`Widgets.CreateLoadingBar`, `Rankings:Share`). It
+stays away for the first quarter second and when the list is nearly there,
+never goes back and stops at 99%. World drops are priced over frames before
+the list is drawn (`WorldDrops:Bands(tick)`), and a kill reads only the
+drop record that moved (`WorldDrops:ItemArrived`, from Forever's
+`3f4bba8`, `d063017`, `b2a2d61`). Nothing saved. Tested in
+`tools/test_loadingbar.lua` and `tools/test_lootfreeze.lua`.
+
 ## Rankings at vendor prices (Classic only)
 
 The owner said build it (2026-10-27, from a mockup): "Vendor only" on the
