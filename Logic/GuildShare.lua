@@ -60,7 +60,7 @@ GuildShare.NOTICE_QUIET = 30
 GuildShare.byId = {}       -- Farmer id -> state
 GuildShare.bySender = {}   -- name key of the character playing -> state
 GuildShare.queue = {}
-GuildShare.me = { key = "guild-hello", name = "", sections = { h = true } }
+GuildShare.me = { key = "guild-hello", name = "", sections = { h = true }, dataNames = true }
 GuildShare.shown = {}       -- record key -> { corpses, rows } put in the database
 
 function GuildShare:On()
@@ -199,7 +199,7 @@ function GuildShare:OnHello(sender, body, channel, fresh)
         if type(Ledgers()[key]) ~= "table" and not Share.MakeRoom(Ledgers(), self.byId, self.MAX_GUILDMATES) then return end
         state = {
             key = key, id = id, guild = true, apart = true, owner = self, check = GuildShare.Plausible,
-            sections = { h = true },
+            sections = { h = true }, dataNames = true,
             store = function(section, create) return section == "h" and Drops(create) or nil end,
             book = Ledgers,
         }
@@ -435,7 +435,7 @@ local function Show(record, byID)
                 if item then item.guildOnly = true end
             end
             local source = item and DB:AddSource(item, {
-                name = record.mob,
+                name = ns.Harvest:NameHere(record),
                 zone = record.zone,
                 location = type(record.location) == "string" and record.location ~= "" and record.location or nil,
                 coords = Coords(record),
@@ -561,10 +561,11 @@ function GuildShare:RecordsByMob()
         if type(record) == "table" and type(record.mob) == "string"
             and type(record.corpses) == "number" and record.corpses > 0
             and type(record.items) == "table" then
-            local list = mobs[record.mob]
+            local name = ns.Harvest:NameHere(record)
+            local list = mobs[name]
             if not list then
                 list = {}
-                mobs[record.mob] = list
+                mobs[name] = list
             end
             list[#list + 1] = record
         end

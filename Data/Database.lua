@@ -383,6 +383,24 @@ function DB:AddSource(item, source)
     return source
 end
 
+--- Call the mobs in `names` ({ [shipped name] = this client's name }) by
+--- the new name in every row and in the creature types, so they meet the
+--- player's own kills. This session's data only: nothing is saved.
+function DB:NameMobs(names)
+    if next(names) == nil then return end
+    for _, key in ipairs(self.order) do
+        for _, source in ipairs(self.items[key].sources or {}) do
+            local name = names[source.name]
+            if name then source.name = name end
+        end
+    end
+    for from, to in pairs(names) do
+        if self.creatureTypes[to] == nil then self.creatureTypes[to] = self.creatureTypes[from] end
+    end
+    self.changes = (self.changes or 0) + 1
+    IndexDrop(self)
+end
+
 --- Take back out a source added after the data loaded, putting back the
 --- row it replaced, if any.
 function DB:RemoveSource(item, source)

@@ -1612,6 +1612,13 @@ function SettingsUI:BuildMapPage()
     end, true)
     controls.killPlatesWorth:SetPoint("TOPLEFT", CONTROL_X, -2)
 
+    local platesDoneRow = pages:Row("map", 1, L["Hide Count After 20 Kills:"],
+        L["20 kills of that mob, by all your characters."])
+    controls.killPlatesHideDone = Widgets.CreateCheckbox(platesDoneRow, L["On"], function(checked)
+        ns.KillPlates:SetHideDone(checked)
+    end, true)
+    controls.killPlatesHideDone:SetPoint("TOPLEFT", CONTROL_X, -2)
+
     pages:Section("map", 2, L["GOALS"])
 
     local goalsRow = pages:Row("map", 2, L["Goals Panel:"],
@@ -2156,6 +2163,7 @@ function SettingsUI:Refresh()
     end
     controls.killPlates:SetChecked(db.killPlates ~= false)
     controls.killPlatesWorth:SetChecked(db.killPlatesWorth == true)
+    controls.killPlatesHideDone:SetChecked(db.killPlatesHideDone == true)
     do
         local side = ns.KillPlates:Side()
         for index, each in ipairs(ns.KillPlates.SIDES) do

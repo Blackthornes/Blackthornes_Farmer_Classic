@@ -85,6 +85,15 @@ end
 --------------------------------------------------------------------------------
 
 --- What to show for a mob of this name, from its kills.
+--- Whether a mob's count goes away once its drop rates unlock
+--- ("Hide Count After 20 Kills:", `killPlatesHideDone`, off unless picked,
+--- account wide, never rename it). The worth, a choice of its own, stays.
+function KillPlates:HidesDone()
+    return ns.db ~= nil and ns.db.killPlatesHideDone == true
+end
+
+--- What to show for a mob of this name, from its kills, or nil when the
+--- count is put away and no worth stands in its place.
 function KillPlates:TextFor(name)
     local Tooltip = ns.KillTooltip
     local kills = Tooltip.Kills(name)
@@ -92,13 +101,16 @@ function KillPlates:TextFor(name)
     if kills < need then
         return ("|c%s%d/%d|r"):format(GOLD, kills, need)
     end
-    local text = ("|c%s%d|r"):format(WHITE, kills)
+    local worth
     if self:WorthEnabled() then
         local ok, entry = pcall(Tooltip.Read, Tooltip, name, kills)
         if ok and type(entry) == "table" and entry.text and not entry.estimate then
-            text = text .. "  " .. entry.text
+            worth = entry.text
         end
     end
+    if self:HidesDone() then return worth end
+    local text = ("|c%s%d|r"):format(WHITE, kills)
+    if worth then text = text .. "  " .. worth end
     -- The crown you earned on this mob, next to its name.
     local crown = Tooltip.Crown(kills)
     if crown then text = text .. " " .. crown end
@@ -470,7 +482,11 @@ function KillPlates:Killed(name)
         if shown == name then
             local before = KillPlates:Shown(plateOf[unit])
             local text = self:Update(unit)
-            if before and text and text ~= before then
+            -- With the count put away only the worth is left, and it moves
+            -- a little on most kills: nothing pops for that.
+            local counted = not self:HidesDone()
+                or ns.KillTooltip.Kills(name) < ns.Tracker.MIN_KILLS
+            if before and text and text ~= before and counted then
                 self:Cheer(labels[plateOf[unit]])
             end
         end
@@ -493,6 +509,11 @@ end
 
 function KillPlates:SetWorthEnabled(on)
     ns.db.killPlatesWorth = on and true or false
+    self:UpdateAll()
+end
+
+function KillPlates:SetHideDone(on)
+    ns.db.killPlatesHideDone = on and true or false
     self:UpdateAll()
 end
 

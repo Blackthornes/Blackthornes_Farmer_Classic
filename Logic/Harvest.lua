@@ -620,6 +620,7 @@ function Harvest:KeepName(npcID, name)
         return false
     end
     if name:match("^Creature #") or name == _G.UNKNOWNOBJECT or name == "Unknown" then return false end
+    if self:WantsName(npcID) then return self:KeepLocalName(npcID, name) end
     if Harvest.KnownNpcName(npcID) then return false end
     if type(db.npcNames) ~= "table" then db.npcNames = {} end
     db.npcNames[npcID] = name
@@ -658,9 +659,10 @@ function Harvest:LearnName(unit, deep)
         local ok, value = pcall(UnitGUID, unit)
         guid = ok and Readable(value) or nil
     end
-    -- Only a creature the data cannot name is worth more reading.
+    -- Only a creature the data cannot name, or names only in English for
+    -- this client, is worth more reading.
     local npcID = Harvest.NpcID(guid)
-    if npcID and Harvest.KnownNpcName(npcID) then return false end
+    if npcID and Harvest.KnownNpcName(npcID) and not self:WantsName(npcID) then return false end
     if UnitName then
         local ok, value = pcall(UnitName, unit)
         name = ok and Readable(value) or nil
@@ -1206,19 +1208,244 @@ end
 
 -- The English name the shipped data gives an ID: kept from an English
 -- client, or standing in where the game names nothing (a dungeon). It is
--- left as it is, never moved or taken as the ID's one name.
+-- never taken as the ID's one name, and only a dungeon's is ever moved
+-- (Harvest:NameStandIns).
 local function DataName(npcID, name)
     local forever, shipped = ns.FOREVER_NPC_NAMES, ns.NPC_NAMES
     return type(forever) == "table" and forever[npcID] == name
         or type(shipped) == "table" and shipped[npcID] == name
 end
 
+--------------------------------------------------------------------------------
+-- Dungeon mobs in the client's language (2026-12-28)
+--
+-- A dungeon hides its mobs' names, so a German client kept their kills
+-- under the shipped English name for good. The client may name a mob by its
+-- ID outside, so there each such mob is asked for (AskNames), or its name is
+-- taken when one is met where it can be read (KeepName). The name goes in
+-- `npcOneName`, and the next login moves the kills and drops to it
+-- (NameStandIns). Until then the English line goes on, so a mob never has
+-- two. Left alone: a name two IDs share, and a mob kept in the open world,
+-- which an English client on this account kept.
+--------------------------------------------------------------------------------
+
+Harvest.ASK_FIRST = 15      -- seconds after a loading screen
+Harvest.ASK_EVERY = 1       -- seconds between two handfuls
+Harvest.ASK_AT_ONCE = 5     -- mobs in a handful
+Harvest.ASK_PASSES = 3      -- times one mob is asked for per loading screen
+
+-- The mobs kept under their English name since login: { [id] = name }.
+Harvest.standIns = {}
+
+-- The mobs left under their English name for good: { [id] = true }.
+Harvest.leftAlone = {}
+
+-- The shipped names two IDs share, read once and only when needed.
+local sharedNames
+local function SharedName(name)
+    if not sharedNames then
+        sharedNames = {}
+        local first = {}
+        for _, names in ipairs({ ns.FOREVER_NPC_NAMES or {}, ns.NPC_NAMES or {} }) do
+            for npcID, each in pairs(names) do
+                if first[each] and first[each] ~= npcID then sharedNames[each] = true end
+                first[each] = first[each] or npcID
+            end
+        end
+    end
+    return sharedNames[name] == true
+end
+
+--- The name mob `npcID` is kept under when all there is to go by is the
+--- shipped English `name`.
+function Harvest:StandInName(npcID, name)
+    if Util.EnglishClient() or self.standIns[npcID] or self.leftAlone[npcID] or SharedName(name) then
+        return name
+    end
+    local names = ByLocale("npcOneName", false)
+    local kept = names and names[npcID]
+    if type(kept) == "string" and kept ~= "" then return kept end
+    return name
+end
+
+--- Is mob `npcID` kept under its English name, its own not known yet?
+function Harvest:WantsName(npcID)
+    if not self.standIns[npcID] or Util.EnglishClient() then return false end
+    local names = ByLocale("npcOneName", false)
+    return not (names and names[npcID])
+end
+
+--- Keeps what this client calls a mob it had only the English name for. A
+--- name another mob already goes by is not taken: their kills would mix.
+function Harvest:KeepLocalName(npcID, name)
+    if type(name) ~= "string" or name == "" or name == _G.RETRIEVING_DATA
+        or name == _G.UNKNOWNOBJECT or name == _G.UNKNOWN then return false end
+    local names = ByLocale("npcOneName", true)
+    if not names then return false end
+    for other, kept in pairs(names) do
+        if other ~= npcID and kept == name then return false end
+    end
+    names[npcID] = name
+    return true
+end
+
+--- Asks the client, outside only, for the name of each mob still kept in
+--- English: a few at a time, and again for one it has to fetch first.
+function Harvest:AskNames()
+    if self.asking or not next(self.standIns) then return end
+    if type(C_Timer) ~= "table" or type(C_Timer.After) ~= "function" then return end
+    self.asking = true
+
+    local list, index, pass = nil, 0, 1
+    local function Fill()
+        list, index = {}, 0
+        for npcID in pairs(self.standIns) do
+            if self:WantsName(npcID) then list[#list + 1] = npcID end
+        end
+    end
+    local function Step()
+        if ns.Tracker.InInstance() then self.asking = nil return end
+        if not list then Fill() end
+        local stop = math.min(#list, index + self.ASK_AT_ONCE)
+        for i = index + 1, stop do
+            local name = Harvest.NameFromLink(("Creature-0-0-0-0-%d-0000000000"):format(list[i]))
+            if name then self:KeepName(list[i], name) end
+        end
+        index = stop
+        if index >= #list then
+            Fill()
+            pass = pass + 1
+            if #list == 0 or pass > self.ASK_PASSES then self.asking = nil return end
+        end
+        C_Timer.After(self.ASK_EVERY, Step)
+    end
+    C_Timer.After(self.ASK_FIRST, Step)
+end
+
+-- What else the save keeps by a mob's name follows it: what its skins
+-- gave, its kill speed, its share of each day, its best loot and how long
+-- its drops have been waited for.
+local function MoveByName(from, to)
+    local db = ns.db
+    local function Move(store)
+        if type(store) ~= "table" or store[from] == nil then return end
+        if store[to] == nil then
+            store[to] = store[from]
+        elseif type(store[to]) == "table" and type(store[from]) == "table" then
+            AddCounts(store[to], store[from])
+        else
+            store[to] = (tonumber(store[to]) or 0) + (tonumber(store[from]) or 0)
+        end
+        store[from] = nil
+    end
+    Move(db.skinLog)
+    local stats = type(db.farmStats) == "table" and db.farmStats or {}
+    Move(stats.pace)
+    for _, day in pairs(type(stats.days) == "table" and stats.days or {}) do
+        if type(day) == "table" then Move(day.mobs) end
+    end
+    -- Not sums: the best corpse is the better of the two, and of two waits
+    -- the one over more kills stands.
+    local function Number(entry, field) return type(entry) == "table" and tonumber(entry[field]) or 0 end
+    local best = type(db.bestCorpses) == "table" and db.bestCorpses or {}
+    if type(best[from]) == "table" and type(best[to]) == "table" then
+        best[to] = { worth = math.max(Number(best[from], "worth"), Number(best[to], "worth")),
+            n = Number(best[from], "n") + Number(best[to], "n") }
+        best[from] = nil
+    end
+    Move(best)
+    local waits = type(db.dropWaits) == "table" and db.dropWaits or {}
+    if type(waits[to]) == "table" then
+        if Number(waits[from], "n") > Number(waits[to], "n") then waits[to] = waits[from] end
+        waits[from] = nil
+    end
+    Move(waits)
+end
+
+--- At login: moves what a dungeon left under a mob's English name to the
+--- name this client gives its ID, and notes the mobs still without one.
+function Harvest:NameStandIns(names, tracker)
+    self.standIns, self.leftAlone = {}, {}
+    -- Each English name's ID, and whether it was only ever kept in dungeons.
+    local found, idsOf = {}, {}
+    for _, record in pairs(self.records) do
+        local mob = type(record) == "table" and record.mob
+        if type(mob) == "string" then
+            local npcID = tonumber(record.npc)
+            if npcID then
+                idsOf[mob] = idsOf[mob] or {}
+                idsOf[mob][npcID] = true
+            end
+            local entry = found[mob] or { inside = true }
+            found[mob] = entry
+            if npcID and DataName(npcID, mob) then entry.npc = npcID end
+            if not ns.Spots.IsInstance(record.zone) then entry.inside = false end
+        end
+    end
+
+    local function OnlyID(mob, npcID)
+        for other in pairs(idsOf[mob] or {}) do
+            if other ~= npcID then return false end
+        end
+        return true
+    end
+
+    for mob, entry in pairs(found) do
+        local npcID = entry.npc
+        if npcID and not (entry.inside and OnlyID(mob, npcID)) then
+            -- Every ID under this name goes on under it: one line, as before.
+            for id in pairs(idsOf[mob]) do self.leftAlone[id] = true end
+        elseif npcID and not SharedName(mob) then
+            local keep = names[npcID]
+            if type(keep) ~= "string" or keep == "" then
+                self.standIns[npcID] = mob
+            elseif keep ~= mob then
+                local taken = not OnlyID(keep, npcID)
+                for other, kept in pairs(names) do
+                    if other ~= npcID and kept == keep then taken = true end
+                end
+                if taken then
+                    self.standIns[npcID] = mob
+                else
+                    local moves = {}
+                    for key, record in pairs(self.records) do
+                        if type(record) == "table" and record.mob == mob then moves[#moves + 1] = { key, record } end
+                    end
+                    for _, move in ipairs(moves) do self:MoveRecord(move[1], move[2], keep) end
+                    Harvest.MoveTally(tracker, mob, keep)
+                    MoveByName(mob, keep)
+                    NoteOther(npcID, mob)
+                    -- One on the hide list stays hidden.
+                    if ns.DB:IsHiddenSource(mob) then ns.DB:Hide("source", keep) end
+                end
+            end
+        end
+    end
+
+    -- The shipped rows of every mob moved, now or before, go by its new
+    -- name too, or it would be listed beside its own kills in English.
+    local rows = {}
+    for npcID, set in pairs(ByLocale("npcOtherNames", false) or {}) do
+        for other in pairs(type(set) == "table" and set or {}) do
+            if names[npcID] and DataName(npcID, other) and not self.leftAlone[npcID]
+                and not SharedName(other) then rows[other] = names[npcID] end
+        end
+    end
+    ns.DB:NameMobs(rows)
+end
+
 --- The name a corpse of mob `npcID`, called `name` by the client, is kept
 --- under: the one its ID was kept under before, else `name`.
 function Harvest:OneName(npcID, name)
     if type(npcID) ~= "number" or type(name) ~= "string" or name:match("^Creature #") then return name end
-    if DataName(npcID, name) then return name end
-    local names = OneNames()
+    if DataName(npcID, name) then
+        local kept = self:StandInName(npcID, name)
+        if kept == name and not Util.EnglishClient() and not self.leftAlone[npcID] and not SharedName(name) then
+            self.standIns[npcID] = name
+        end
+        return kept
+    end
+    local names = ByLocale("npcOneName", true)
     if not names then return name end
     local kept = names[npcID]
     if type(kept) == "string" and kept ~= "" then
@@ -1233,7 +1460,7 @@ end
 --- kills under. Only reads: nothing is kept for a mob not looted yet.
 function Harvest:KeptName(npcID, name)
     if type(npcID) ~= "number" or type(name) ~= "string" or name:match("^Creature #") then return name end
-    if DataName(npcID, name) then return name end
+    if DataName(npcID, name) then return self:StandInName(npcID, name) end
     local names = ByLocale("npcOneName", false)
     local kept = names and names[npcID]
     if type(kept) == "string" and kept ~= "" then return kept end
@@ -1348,6 +1575,7 @@ function Harvest:OneNamePerMob()
             end
         end
     end
+    self:NameStandIns(names, tracker)
 end
 
 function Harvest:GetRecord(mob, level, zone, location)
@@ -1983,6 +2211,47 @@ function Harvest.Unnamed(record)
     return type(record.mob) == "string" and record.mob:match("^Creature #%d+$") ~= nil
 end
 
+--- The mob name a record is exported under: the shipped English one for a
+--- mob kept under another language's name for its ID, so the data still
+--- matches it.
+function Harvest.ExportName(record)
+    local npcID = tonumber(record.npc)
+    local byLocale = npcID and type(ns.db) == "table" and ns.db.npcOneName
+    for _, names in pairs(type(byLocale) == "table" and byLocale or {}) do
+        if type(names) == "table" and names[npcID] == record.mob then
+            local forever, shipped = ns.FOREVER_NPC_NAMES, ns.NPC_NAMES
+            return type(forever) == "table" and forever[npcID]
+                or type(shipped) == "table" and shipped[npcID] or record.mob
+        end
+    end
+    return record.mob
+end
+
+--- The name a guildmate is sent a record's mob under: a dungeon mob whose
+--- kills moved goes by its English name, as it did before, so it meets the
+--- others' and is never counted there under two names.
+function Harvest.GuildName(record)
+    if type(record.mob) ~= "string" or not ns.Spots.IsInstance(record.zone) then return record.mob end
+    local name = Harvest.ExportName(record)
+    -- Only one they were sent in English before its kills moved.
+    local npcID, moved = tonumber(record.npc), false
+    for _, others in pairs(type(ns.db.npcOtherNames) == "table" and ns.db.npcOtherNames or {}) do
+        local set = type(others) == "table" and others[npcID]
+        if type(set) == "table" and set[name] then moved = true end
+    end
+    if not moved then return record.mob end
+    -- One kept here under both names goes as it is, or one would hide the other.
+    if Harvest.records[RecordKey(name, record.zone, record.location)] then return record.mob end
+    return name
+end
+
+--- The name this client keeps a guildmate's record's mob under.
+function Harvest:NameHere(record)
+    local npcID = tonumber(record.npc)
+    if npcID and DataName(npcID, record.mob) then return self:StandInName(npcID, record.mob) end
+    return record.mob
+end
+
 function Harvest:ExportItem(itemName, records)
     local rows = {}
     for _, row in ipairs(self:ForItem(itemName, records or self:ExportRecords())) do
@@ -2010,7 +2279,7 @@ function Harvest:ExportItem(itemName, records)
         local record = row.record
         local fields = {}
 
-        fields[#fields + 1] = ('name = "%s"'):format(Escape(record.mob))
+        fields[#fields + 1] = ('name = "%s"'):format(Escape(Harvest.ExportName(record)))
         fields[#fields + 1] = ('zone = "%s"'):format(Escape(record.zone or "?"))
 
         if record.location then
@@ -2357,6 +2626,10 @@ function Harvest:OnEnable()
         Harvest:NoteKillLine(message)
     end)
     ns.RegisterEvent(self, "PLAYER_LOGOUT", function() Harvest:Persist() end)
+    -- Names for dungeon mobs, on a client that is not English.
+    if not Util.EnglishClient() then
+        ns.RegisterEvent(self, "PLAYER_ENTERING_WORLD", function() Harvest:AskNames() end)
+    end
 end
 
 --------------------------------------------------------------------------------

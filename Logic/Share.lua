@@ -562,14 +562,17 @@ local function MobHere(name, npc, memo)
     local own = Share:OwnNames()
     if own.mobs[name] then return name end
     npc = tonumber(npc)
-    if not npc then return name end
-    return Remember(memo, "m|" .. name, name, function()
+    local here = not npc and name or Remember(memo, "m|" .. name, name, function()
         local mine = own.npc[npc]
         if mine then return mine end
         if Util.EnglishClient() and ns.Harvest and ns.Harvest.KnownNpcName then
             return ns.Harvest.KnownNpcName(npc)
         end
     end)
+    -- A name whose kills moved to this client's own (Harvest:NameStandIns),
+    -- remembered from before that or sent with no ID, goes there too.
+    if own.mobs[here] or not ns.Harvest then return here end
+    return ns.Harvest:KeptNameOf(here)
 end
 
 --- The vein or herb `record.node` as this side names it.
@@ -885,6 +888,16 @@ local function Slices(list, each, done)
     Step()
 end
 
+--- The key and record as a partner is sent them. A guildmate, who keeps
+--- names as they come, gets a dungeon mob's shipped English one.
+local function SentAs(state, section, key, out)
+    if not state.dataNames or section.key ~= "h" then return key, out end
+    local name = ns.Harvest.GuildName(out)
+    if name == out.mob then return key, out end
+    out.mob = name
+    return KEYS.h(out), out
+end
+
 --- What is this side's own, as { [section] = { [short key] = short hash } },
 --- with the full keys kept in `state.keys` to look records up again.
 function Share:Build(state, done)
@@ -915,7 +928,9 @@ function Share:Build(state, done)
 
         local out, any = Export(section.spec, data, CreditsFor(section, key))
         if not any then return end
-        local short = Comm.Hash(key)
+        local sent
+        sent, out = SentAs(state, section, key, out)
+        local short = Comm.Hash(sent)
         manifest[section.key][short] = Comm.Hash(Serialize.EncodeCanonical(out))
         keys[section.key][short] = key
         counts[section.key] = (counts[section.key] or 0) + 1
@@ -1093,8 +1108,10 @@ function Share:Serve(state)
             if type(data) == "table" then
                 local out, any = Export(job.section.spec, data, CreditsFor(job.section, job.key))
                 if any then
+                    local sent
+                    sent, out = SentAs(state, job.section, job.key, out)
                     local hash = Comm.Hash(Serialize.EncodeCanonical(out))
-                    batch[#batch + 1] = { s = job.section.key, k = job.key, h = hash, d = out }
+                    batch[#batch + 1] = { s = job.section.key, k = sent, h = hash, d = out }
                 end
             end
         end

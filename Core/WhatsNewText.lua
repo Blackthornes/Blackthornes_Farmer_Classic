@@ -5,6 +5,9 @@
 local _, ns = ...
 
 ns.WHATS_NEW = {
+    { version = "0.17.0", lines = {
+        "Nameplates can hide the kill count once a mob has 20 kills.",
+    } },
     { version = "0.16.0", lines = {
         "A key opens and closes Kills & Loot.",
         "Every window that opens by itself can be turned off.",
@@ -18,13 +21,5 @@ ns.WHATS_NEW = {
         "A lock gem keeps Kills & Loot and the Zone Board in place.",
         "Clams and sacks already in your bags can be opened.",
         "Middle-click the minimap button to bring back Kills & Loot.",
-    } },
-    { version = "0.14.0", lines = {
-        "Kill Time shows how long you take to kill a mob.",
-        "Click a mob on the Zone Board to target it.",
-        "Run Recap can be a card, a chat line or off.",
-        "Kills & Loot can grow upward.",
-        "The way there walks around zones too high for you.",
-        "The way there leads a ghost back to its body.",
     } },
 }
