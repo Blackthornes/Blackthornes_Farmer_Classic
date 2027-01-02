@@ -378,7 +378,7 @@ WorldDrops.ForgetGear()
 
 local first = WorldDrops:Shipped()
 check("the shipped band is summed", first[band] and first[band].kills == 200 and first[band].drops[2] == 8
-    and first[band].value == 8 * 300, first[band] and first[band].value)
+    and WorldDrops.Price(first[band], 2) == 8 * 300, first[band] and WorldDrops.Price(first[band], 2))
 Kill("Hitch Wolf 6", ZONE)
 check("a kill does not sum the shipped rows again", WorldDrops:Shipped() == first)
 local _, byBand = WorldDrops:Bands()
@@ -389,8 +389,8 @@ clock = clock + WorldDrops.KEEP_FOR - 1
 check("it is kept for a minute", WorldDrops:Shipped() == first)
 clock = clock + 2
 local later = WorldDrops:Shipped()
-check("then summed again, at the price as it is now", later ~= first and later[band].value == 8 * 500,
-    later[band].value)
+check("then summed again, at the price as it is now", later ~= first and WorldDrops.Price(later[band], 2) == 8 * 500,
+    (WorldDrops.Price(later[band], 2)))
 
 -- An item the client has not named yet: asked again every time.
 ns.DB.worldDrops.drops[2] = { band, 98502, 2, 4 }

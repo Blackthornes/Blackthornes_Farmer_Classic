@@ -1703,6 +1703,8 @@ function Tracker:NoteLook(slot, name, icon)
         -- walking every look again on each such loot is a hitch.
         if look.color ~= color or look.id ~= id then
             self.looksVersion = (self.looksVersion or 0) + 1
+            -- Its colour may be the first word on its quality.
+            if ns.WorldDrops then ns.WorldDrops:ItemArrived(look.id) end
         end
     end
 end
